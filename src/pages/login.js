@@ -1,29 +1,37 @@
 import React, { useState } from "react";
-import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  User,
+} from "lucide-react";
 import logo from "../assets/core_stack_logo.svg";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import { ToastContainer } from "react-toastify";
-// import ReCAPTCHA from "react-google-recaptcha";
+
+const REMEMBERED_USERNAME_KEY = "corestack_remembered_username";
 
 const LoginPage = ({ setCurrentUser }) => {
   const navigate = useNavigate();
 
+  const savedUsername = localStorage.getItem(REMEMBERED_USERNAME_KEY) || "";
   const [formData, setFormData] = useState({
-    username: "",
+    username: savedUsername,
     password: "",
   });
+  const [rememberMe, setRememberMe] = useState(Boolean(savedUsername));
   const [errors, setErrors] = useState({});
   const [loginErr, setLoginErr] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  // const [captchaToken, setCaptchaToken] = useState("");
 
   const validateForm = () => {
     const newErrors = {};
 
-    if (!formData.username) {
+    if (!formData.username.trim()) {
       newErrors.username = "Username is required";
     }
 
@@ -39,13 +47,8 @@ const LoginPage = ({ setCurrentUser }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateForm()) {
-      return;
-    }
-    //  if (!captchaToken) {
-    //  setLoginErr("Please complete the captcha");
-    // return;
-    // }
+    if (!validateForm()) return;
+
     setLoading(true);
     setLoginErr("");
     try {
@@ -59,33 +62,44 @@ const LoginPage = ({ setCurrentUser }) => {
           body: JSON.stringify({
             username: formData.username,
             password: formData.password,
-            // captcha: captchaToken,
           }),
         }
       );
 
       if (!response.ok) {
-        throw new Error("Authentication failed");
+        let errMessage = "Invalid username or password.";
+        try {
+          const errData = await response.json();
+          if (errData?.detail) errMessage = errData.detail;
+        } catch {}
+        throw new Error(errMessage);
       }
 
       const data = await response.json();
+
+      if (rememberMe) {
+        localStorage.setItem(REMEMBERED_USERNAME_KEY, formData.username);
+      } else {
+        localStorage.removeItem(REMEMBERED_USERNAME_KEY);
+      }
+
       sessionStorage.setItem("accessToken", data.access);
       sessionStorage.setItem("refreshToken", data.refresh);
-        setCurrentUser({
-          ...data,
-          loginCredentials: {
-            username: formData.username,
-            password: formData.password,
-          },
-        });
+      setCurrentUser({
+        ...data,
+        loginCredentials: {
+          username: formData.username,
+          password: formData.password,
+        },
+      });
       toast.success("Login successful!");
 
       setTimeout(() => {
         toast.dismiss();
         navigate("/dashboard");
-      }, 1000);
+      }, 800);
     } catch (err) {
-      setLoginErr(err.message || "Login failed");
+      setLoginErr(err.message || "Authentication failed");
     } finally {
       setLoading(false);
     }
@@ -98,355 +112,276 @@ const LoginPage = ({ setCurrentUser }) => {
       [name]: value,
     }));
     if (errors[name]) {
-      setErrors((prev) => ({
-        ...prev,
-        [name]: "",
-      }));
+      setErrors((prev) => ({ ...prev, [name]: "" }));
     }
+    if (loginErr) setLoginErr("");
   };
 
-  const handleRegisterRedirect = () => {
-    navigate("/register");
-  };
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center p-4">
-      <ToastContainer position="top-right" autoClose={3000} closeOnClick />
-      <div className="w-full max-w-md space-y-6 rounded-lg bg-white p-8 shadow-lg">
-        <div className="text-center">
-          <img src={logo} alt="NRM Logo" className="mx-auto h-20 w-20" />
-          <h2 className="mt-4 text-2xl font-bold text-gray-900">
-            CoRE Stack Dashboard
-          </h2>
+    <div className="min-h-screen grid lg:grid-cols-12 bg-gray-50">
+      {/* Left Brand Panel */}
+      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 relative flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0d352c] via-[#144a3d] to-[#0a2620] p-12 xl:p-16 text-white">
+        {/* Subtle topographic contour backdrop */}
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.09]"
+          viewBox="0 0 800 800"
+          fill="none"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          <path
+            d="M-80 180 C120 90, 260 260, 460 170 S740 40, 880 160"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M-80 260 C130 160, 290 340, 490 240 S730 110, 880 230"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M-80 350 C140 250, 310 420, 510 320 S720 190, 880 320"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M-80 460 C160 360, 330 520, 530 420 S740 310, 880 430"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M-80 580 C150 480, 340 640, 560 530 S750 430, 880 560"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M-80 690 C170 600, 360 740, 580 640 S760 560, 880 680"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+          <circle
+            cx="640"
+            cy="150"
+            r="160"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
+          <circle
+            cx="640"
+            cy="150"
+            r="230"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
+        </svg>
+
+        {/* Ambient emerald glow */}
+        <div className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-teal-300/10 blur-3xl" />
+
+        {/* Top brand lockup */}
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/95 p-1 shadow-md">
+            <img
+              src={logo}
+              alt="CoRE Stack"
+              className="h-full w-full object-contain rounded-lg"
+            />
+          </div>
+          <div>
+            <span className="text-lg font-semibold tracking-tight text-white">
+              CoRE Stack
+            </span>
+            <p className="text-xs text-emerald-200/80">Dashboard</p>
+          </div>
         </div>
 
-        <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-4">
+        {/* Hero */}
+        <div className="relative z-10 max-w-lg space-y-5 my-auto py-8">
+          <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-medium text-emerald-200 ring-1 ring-emerald-300/25">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            Geospatial &amp; Watershed Intelligence
+          </span>
+          <h1 className="text-3xl xl:text-4xl font-semibold tracking-tight leading-tight text-white">
+            Landscape intelligence for sustainable watershed planning.
+          </h1>
+          <p className="text-sm xl:text-base text-emerald-100/75 leading-relaxed">
+            Access spatial datasets, track projects, and collaborate on
+            community-driven natural resource management.
+          </p>
+        </div>
+
+        {/* Bottom caption */}
+        <p className="relative z-10 text-xs text-emerald-200/60">
+          CoRE Stack · Commoning for Resilience &amp; Equality
+        </p>
+      </div>
+
+      {/* Right Sign-In Form Panel */}
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-center items-center px-6 py-12">
+        {/* Compact brand header on smaller screens */}
+        <div className="flex lg:hidden items-center gap-2.5 mb-8">
+          <img
+            src={logo}
+            alt="CoRE Stack"
+            className="h-10 w-10 rounded-xl object-contain shadow-sm ring-1 ring-gray-200 bg-white p-0.5"
+          />
+          <div>
+            <p className="text-base font-semibold text-gray-900 leading-tight">
+              CoRE Stack
+            </p>
+            <p className="text-xs text-gray-500">Dashboard</p>
+          </div>
+        </div>
+
+        <div className="w-full max-w-md rounded-2xl bg-white p-8 sm:p-9 shadow-sm ring-1 ring-gray-200/90">
+          <div className="mb-7">
+            <h2 className="text-2xl font-semibold tracking-tight text-gray-900">
+              Welcome back
+            </h2>
+            <p className="mt-1.5 text-sm text-gray-500">
+              Sign in with your credentials to access the dashboard.
+            </p>
+          </div>
+
+          {loginErr && (
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-2.5 rounded-lg bg-red-50 px-3.5 py-3 text-sm text-red-700 ring-1 ring-red-200"
+            >
+              <AlertCircle size={17} className="mt-0.5 shrink-0 text-red-500" />
+              <span>{loginErr}</span>
+            </div>
+          )}
+
+          <form className="space-y-5" onSubmit={handleSubmit} noValidate>
             <div>
+              <label
+                htmlFor="username"
+                className="block text-sm font-medium text-gray-700 mb-1.5"
+              >
+                Username
+              </label>
               <div className="relative">
-                <Mail
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500"
-                  size={20}
+                <User
+                  size={17}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
                 />
                 <input
-                  type="username"
+                  id="username"
+                  type="text"
                   name="username"
+                  autoComplete="username"
+                  autoFocus
                   value={formData.username}
                   onChange={handleChange}
-                  className="w-full rounded border border-gray-300 bg-white pl-10 pr-3 py-2 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="User Name"
+                  placeholder="Enter your username"
+                  className={`w-full rounded-lg border bg-white pl-10 pr-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                    errors.username
+                      ? "border-red-300 focus:border-red-500 focus:ring-red-500/20"
+                      : "border-gray-300 hover:border-gray-400 focus:border-emerald-600 focus:ring-emerald-500/25"
+                  }`}
                 />
               </div>
               {errors.username && (
-                <p className="mt-1 text-sm text-red-500">{errors.username}</p>
+                <p className="mt-1.5 text-xs text-red-600">{errors.username}</p>
               )}
             </div>
 
             <div>
-              <div className="relative">
-                <Lock
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
-                  size={20}
-                />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="w-full rounded border border-gray-300 bg-white pl-10 pr-10 py-2 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Password"
-                />
-                {/* Eye Icon for Toggling Password */}
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="password"
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  Password
+                </label>
                 <button
                   type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 focus:outline-none"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() => navigate("/forgot-password")}
+                  className="text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
                 >
-                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  Forgot password?
+                </button>
+              </div>
+              <div className="relative">
+                <Lock
+                  size={17}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+                />
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  autoComplete="current-password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="Enter your password"
+                  className={`w-full rounded-lg border bg-white pl-10 pr-10 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                    errors.password
+                      ? "border-red-300 focus:border-red-500 focus:ring-red-500/20"
+                      : "border-gray-300 hover:border-gray-400 focus:border-emerald-600 focus:ring-emerald-500/25"
+                  }`}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:text-gray-600 focus:outline-none"
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
               {errors.password && (
-                <p className="mt-1 text-sm text-red-500">{errors.password}</p>
+                <p className="mt-1.5 text-xs text-red-600">{errors.password}</p>
               )}
             </div>
-          </div>
-          {/* <ReCAPTCHA
-            sitekey={process.env.REACT_APP_RECAPTCHA_SITE_KEY}
-            onChange={(token) => setCaptchaToken(token)}
-          /> */}
-          <div className="flex justify-between items-center text-sm">
-            <label className="flex items-center gap-2 text-gray-600">
-              <input type="checkbox" className="accent-blue-600" />
-              Remember me
+
+            <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 accent-emerald-600"
+              />
+              Remember my username
             </label>
 
-            <span
-              onClick={() => navigate("/forgot-password")}
-              className="text-blue-500 cursor-pointer hover:underline"
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2"
             >
-              Forgot password?
-            </span>
-          </div>
+              {loading ? (
+                <>
+                  <Loader2 className="animate-spin" size={17} />
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  Sign in
+                  <ArrowRight size={16} />
+                </>
+              )}
+            </button>
+          </form>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className={`mt-4 w-full rounded py-2 px-4 text-white flex items-center justify-center gap-2 ${
-              loading
-                ? "bg-blue-400 cursor-not-allowed"
-                : "bg-blue-600 hover:bg-blue-700"
-            } focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2`}
-          >
-            {loading ? (
-              <>
-                <Loader2 className="animate-spin" size={20} />
-                Signing in...
-              </>
-            ) : (
-              "Sign in"
-            )}
-          </button>
-          {loginErr && (
-            <p className="mt-4 text-sm text-red-500 text-center">{loginErr}</p>
-          )}
-          <div className="text-center">
-            <p className="text-gray-600">
-              Don't have an account?{" "}
-              <span
-                onClick={handleRegisterRedirect}
-                className="text-blue-500 cursor-pointer hover:underline"
+          <div className="mt-6 pt-6 border-t border-gray-100 text-center">
+            <p className="text-sm text-gray-600">
+              Don&apos;t have an account?{" "}
+              <button
+                type="button"
+                onClick={() => navigate("/register")}
+                className="font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
               >
                 Register here
-              </span>
+              </button>
             </p>
           </div>
-        </form>
+        </div>
       </div>
     </div>
   );
 };
 
 export default LoginPage;
-
-// import React, { useState } from "react";
-// import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
-// import logo from "../assets/core_stack_logo.svg";
-// import { useNavigate } from "react-router-dom";
-// import { toast } from "react-toastify";
-// import "react-toastify/dist/ReactToastify.css";
-// import { ToastContainer } from "react-toastify";
-// import ReCAPTCHA from "react-google-recaptcha";
-
-// const LoginPage = ({ setCurrentUser }) => {
-//   const navigate = useNavigate();
-
-//   const [formData, setFormData] = useState({
-//     username: "",
-//     password: "",
-//   });
-//   const [errors, setErrors] = useState({});
-//   const [loginErr, setLoginErr] = useState("");
-//   const [showPassword, setShowPassword] = useState(false);
-//   const [loading, setLoading] = useState(false);
-//   const [captchaToken, setCaptchaToken] = useState("");
-
-//   const validateForm = () => {
-//     const newErrors = {};
-
-//     if (!formData.username) {
-//       newErrors.username = "Username is required";
-//     }
-
-//     if (!formData.password) {
-//       newErrors.password = "Password is required";
-//     } else if (formData.password.length < 6) {
-//       newErrors.password = "Password must be at least 6 characters";
-//     }
-
-//     setErrors(newErrors);
-//     return Object.keys(newErrors).length === 0;
-//   };
-
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-//     if (!validateForm()) {
-//       return;
-//     }
-//     if (!captchaToken) {
-//      setLoginErr("Please complete the captcha");
-//     return;
-//     }
-//     setLoading(true);
-//     setLoginErr("");
-//     try {
-//       const response = await fetch(
-//         `${process.env.REACT_APP_BASEURL}api/v1/auth/login/`,
-//         {
-//           method: "POST",
-//           headers: {
-//             "Content-Type": "application/json",
-//           },
-//           body: JSON.stringify({
-//             username: formData.username,
-//             password: formData.password,
-//             captcha: captchaToken,
-
-//           }),
-//         }
-//       );
-
-//       if (!response.ok) {
-//         throw new Error("Authentication failed");
-//       }
-
-//       const data = await response.json();
-//       sessionStorage.setItem("accessToken", data.access);
-//       sessionStorage.setItem("refreshToken", data.refresh);
-//       setCurrentUser(data);
-//       toast.success("Login successful!");
-
-//       setTimeout(() => {
-//         toast.dismiss();
-//         navigate("/dashboard");
-//       }, 1000);
-//     } catch (err) {
-//       setLoginErr(err.message || "Login failed");
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   const handleChange = (e) => {
-//     const { name, value } = e.target;
-//     setFormData((prev) => ({
-//       ...prev,
-//       [name]: value,
-//     }));
-//     if (errors[name]) {
-//       setErrors((prev) => ({
-//         ...prev,
-//         [name]: "",
-//       }));
-//     }
-//   };
-
-//   const handleRegisterRedirect = () => {
-//     navigate("/register");
-//   };
-//   return (
-//     <div className="min-h-screen bg-white flex items-center justify-center p-4">
-//       <ToastContainer position="top-right" autoClose={3000} closeOnClick />
-//       <div className="w-full max-w-md space-y-6 rounded-lg bg-white p-8 shadow-lg">
-//         <div className="text-center">
-//           <img src={logo} alt="NRM Logo" className="mx-auto h-20 w-20" />
-//           <h2 className="mt-4 text-2xl font-bold text-gray-900">
-//             CoRE Stack Dashboard
-//           </h2>
-//         </div>
-
-//         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-//           <div className="space-y-4">
-//             <div>
-//               <div className="relative">
-//                 <Mail
-//                   className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500"
-//                   size={20}
-//                 />
-//                 <input
-//                   type="username"
-//                   name="username"
-//                   value={formData.username}
-//                   onChange={handleChange}
-//                   className="w-full rounded border border-gray-300 bg-white pl-10 pr-3 py-2 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-//                   placeholder="User Name"
-//                 />
-//               </div>
-//               {errors.username && (
-//                 <p className="mt-1 text-sm text-red-500">{errors.username}</p>
-//               )}
-//             </div>
-
-//             <div>
-//               <div className="relative">
-//                 <Lock
-//                   className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
-//                   size={20}
-//                 />
-//                 <input
-//                   type={showPassword ? "text" : "password"}
-//                   name="password"
-//                   value={formData.password}
-//                   onChange={handleChange}
-//                   className="w-full rounded border border-gray-300 bg-white pl-10 pr-10 py-2 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-//                   placeholder="Password"
-//                 />
-//                 {/* Eye Icon for Toggling Password */}
-//                 <button
-//                   type="button"
-//                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 focus:outline-none"
-//                   onClick={() => setShowPassword(!showPassword)}
-//                 >
-//                   {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-//                 </button>
-//               </div>
-//               {errors.password && (
-//                 <p className="mt-1 text-sm text-red-500">{errors.password}</p>
-//               )}
-//             </div>
-//           </div>
-//           <ReCAPTCHA
-//             sitekey={process.env.REACT_APP_RECAPTCHA_SITE_KEY}
-//             onChange={(token) => setCaptchaToken(token)}
-//           />
-//           <div className="flex justify-between items-center text-sm">
-//             <label className="flex items-center gap-2 text-gray-600">
-//               <input type="checkbox" className="accent-blue-600" />
-//               Remember me
-//             </label>
-
-//             <span
-//               onClick={() => navigate("/forgot-password")}
-//               className="text-blue-500 cursor-pointer hover:underline"
-//             >
-//               Forgot password?
-//             </span>
-//           </div>
-
-//           <button
-//             type="submit"
-//             disabled={loading}
-//             className={`mt-4 w-full rounded py-2 px-4 text-white flex items-center justify-center gap-2 ${
-//               loading
-//                 ? "bg-blue-400 cursor-not-allowed"
-//                 : "bg-blue-600 hover:bg-blue-700"
-//             } focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2`}
-//           >
-//             {loading ? (
-//               <>
-//                 <Loader2 className="animate-spin" size={20} />
-//                 Signing in...
-//               </>
-//             ) : (
-//               "Sign in"
-//             )}
-//           </button>
-//           {loginErr && (
-//             <p className="mt-4 text-sm text-red-500 text-center">{loginErr}</p>
-//           )}
-//           <div className="text-center">
-//             <p className="text-gray-600">
-//               Don't have an account?{" "}
-//               <span
-//                 onClick={handleRegisterRedirect}
-//                 className="text-blue-500 cursor-pointer hover:underline"
-//               >
-//                 Register here
-//               </span>
-//             </p>
-//           </div>
-//         </form>
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default LoginPage;
