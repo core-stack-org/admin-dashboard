@@ -315,6 +315,16 @@
             "api_url": "${config.layer_api_url_v1}/generate_facilities_proximity/",
             "show_Dates": false,
             "workspace": ""
+        },
+        "Farm Boundary": {
+    "api_url": "${config.layer_api_url_v1}/generate_farm_boundaries/",
+            "show_Dates": true,
+            "server": "local",
+            "workspace": "",
+            "date_range": [
+                2017,
+                2025
+            ]
         }
     }
 }
