@@ -1,11 +1,31 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { CloudUpload, Loader2 } from "lucide-react";
+import {
+  Combobox,
+  ComboboxButton,
+  ComboboxInput,
+  ComboboxOption,
+  ComboboxOptions,
+} from "@headlessui/react";
+import {
+  Check,
+  ChevronDown,
+  CloudUpload,
+  Database,
+  Landmark,
+  Layers,
+  Loader2,
+  Map,
+  MapPin,
+  Satellite,
+  X,
+} from "lucide-react";
 import layerTypes from "../jsons/syncLayerTypes.json";
 import {
   Card,
   CardBody,
   CardFooter,
+  FieldLabel,
   FormSection,
   Hint,
   SelectField,
@@ -13,17 +33,214 @@ import {
 } from "./locationFields";
 import SyncResult from "./syncResult";
 
+const ACRONYMS = new Set([
+  "nrega",
+  "lulc",
+  "ci",
+  "swb",
+  "zoi",
+  "ch",
+  "ccd",
+  "dem",
+  "soge",
+  "lcw",
+  "csr",
+  "dl",
+  "mws",
+  "ndvi",
+  "clart",
+]);
+
+const formatLayerLabel = (name) =>
+  name
+    .replace(/^generate_/, "")
+    .split("_")
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (ACRONYMS.has(lower)) return lower.toUpperCase();
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+
 // Flatten parents and their children so every layer name is selectable
-const flattenLayers = (layers) =>
+const flattenLayers = (layers = [], group) =>
   layers.flatMap((layer) => [
-    { name: layer.name, isChild: false },
-    ...(layer.children || []).map((c) => ({ name: c.name, isChild: true })),
+    {
+      name: layer.name,
+      label: formatLayerLabel(layer.name),
+      group,
+      isChild: false,
+    },
+    ...(layer.children || []).map((c) => ({
+      name: c.name,
+      label: formatLayerLabel(c.name),
+      group,
+      isChild: true,
+    })),
   ]);
 
 const LAYER_GROUPS = [
-  { label: "Dynamic layers", layers: flattenLayers(layerTypes.dynamic_layers) },
-  { label: "Static layers", layers: flattenLayers(layerTypes.static_layers) },
+  {
+    label: "Dynamic layers",
+    badge: "bg-blue-50 text-blue-700",
+    layers: flattenLayers(layerTypes.dynamic_layers, "Dynamic layers"),
+  },
+  {
+    label: "Static layers",
+    badge: "bg-emerald-50 text-emerald-700",
+    layers: flattenLayers(layerTypes.static_layers, "Static layers"),
+  },
+  {
+    label: "GEE layers",
+    badge: "bg-amber-50 text-amber-700",
+    layers: flattenLayers(layerTypes.gee_layers, "GEE layers"),
+  },
 ];
+
+const ALL_LAYERS = LAYER_GROUPS.flatMap((g) => g.layers);
+
+const LayerTypeSelect = ({ value, onChange }) => {
+  const [query, setQuery] = useState("");
+  const selected = ALL_LAYERS.find((l) => l.name === value) || null;
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const filteredGroups = LAYER_GROUPS.map((group) => ({
+    ...group,
+    layers: normalizedQuery
+      ? group.layers.filter(
+          (layer) =>
+            layer.label.toLowerCase().includes(normalizedQuery) ||
+            layer.name.toLowerCase().includes(normalizedQuery) ||
+            group.label.toLowerCase().includes(normalizedQuery)
+        )
+      : group.layers,
+  })).filter((group) => group.layers.length > 0);
+
+  return (
+    <div>
+      <FieldLabel>
+        <Layers size={15} className="text-gray-400" />
+        Layer type
+        <span className="text-gray-400 font-normal">(optional)</span>
+      </FieldLabel>
+
+      <Combobox
+        immediate
+        value={selected}
+        onChange={(layer) => onChange(layer ? layer.name : "")}
+        onClose={() => setQuery("")}
+        by={(a, b) => a?.name === b?.name}
+      >
+        <div className="relative">
+          <div className="flex items-center rounded-lg border border-gray-300 bg-white shadow-sm transition-colors hover:border-gray-400 focus-within:border-violet-500 focus-within:ring-2 focus-within:ring-violet-500/30">
+            <ComboboxInput
+              className="w-full rounded-lg bg-transparent py-2.5 pl-3.5 pr-16 text-sm text-gray-900 outline-none placeholder:text-gray-400"
+              displayValue={(layer) => (layer ? layer.label : "")}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="All layers — click or type to search..."
+            />
+
+            {selected && (
+              <button
+                type="button"
+                aria-label="Clear selected layer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange("");
+                  setQuery("");
+                }}
+                className="absolute right-8 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              >
+                <X size={14} />
+              </button>
+            )}
+
+            <ComboboxButton className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600">
+              <ChevronDown size={16} />
+            </ComboboxButton>
+          </div>
+
+          {selected && (
+            <p className="mt-1.5 flex items-center gap-2 text-xs text-gray-500">
+              <span className="font-mono rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">
+                {selected.name}
+              </span>
+              <span>· {selected.group}</span>
+            </p>
+          )}
+
+          <ComboboxOptions
+            transition
+            className="absolute z-30 mt-1.5 max-h-72 w-full overflow-auto rounded-xl border border-gray-200 bg-white py-1.5 shadow-xl ring-1 ring-black/5 transition duration-100 ease-in focus:outline-none data-[closed]:data-[leave]:opacity-0"
+          >
+            {!normalizedQuery && (
+              <ComboboxOption
+                value={null}
+                className="group/option relative flex cursor-pointer select-none items-center justify-between py-2 pl-9 pr-3.5 text-sm text-gray-700 border-b border-gray-100 mb-1 data-[focus]:bg-violet-50 data-[focus]:text-violet-900"
+              >
+                <span className="font-medium">All layers</span>
+                <span className="text-xs text-gray-400">
+                  {ALL_LAYERS.length} total
+                </span>
+                {!selected && (
+                  <span className="absolute inset-y-0 left-3 flex items-center text-violet-600">
+                    <Check size={15} />
+                  </span>
+                )}
+              </ComboboxOption>
+            )}
+
+            {filteredGroups.length === 0 ? (
+              <div className="px-4 py-6 text-center text-sm text-gray-500">
+                No layers matching “{query}”
+              </div>
+            ) : (
+              filteredGroups.map((group) => (
+                <div key={group.label} className="pb-1 last:pb-0">
+                  <div className="sticky top-0 z-10 flex items-center justify-between bg-gray-50/95 backdrop-blur-sm px-3.5 py-1.5 border-y border-gray-100 first:border-t-0">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                      {group.label}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${group.badge}`}
+                    >
+                      {group.layers.length}
+                    </span>
+                  </div>
+
+                  {group.layers.map((layer) => (
+                    <ComboboxOption
+                      key={layer.name}
+                      value={layer}
+                      className="group/option relative flex cursor-pointer select-none items-center justify-between gap-3 py-2 pl-9 pr-3.5 text-sm text-gray-900 data-[focus]:bg-violet-50 data-[focus]:text-violet-900"
+                    >
+                      <span
+                        className={`truncate group-data-[selected]/option:font-semibold ${
+                          layer.isChild ? "pl-3 text-gray-700" : ""
+                        }`}
+                      >
+                        {layer.isChild && (
+                          <span className="mr-1.5 text-gray-400">↳</span>
+                        )}
+                        {layer.label}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-gray-400 group-data-[focus]/option:text-violet-600/80">
+                        {layer.name}
+                      </span>
+                      <span className="absolute inset-y-0 left-3 hidden items-center text-violet-600 group-data-[selected]/option:flex">
+                        <Check size={15} />
+                      </span>
+                    </ComboboxOption>
+                  ))}
+                </div>
+              ))
+            )}
+          </ComboboxOptions>
+        </div>
+      </Combobox>
+    </div>
+  );
+};
 
 const SOURCE_OPTIONS = [
   { value: "local", label: "Local only" },
@@ -76,6 +293,7 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
   const [force, setForce] = useState(false);
   const [dryRun, setDryRun] = useState(false);
   const [skipBoundaries, setSkipBoundaries] = useState(false);
+  const [withStac, setWithStac] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -136,8 +354,8 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
     prefillBlock?.active_status,
   ]);
 
-  const handleStateChange = (e) => {
-    const selected = statesList.find((s) => String(s.id) === e.target.value);
+  const handleStateChange = (stateId) => {
+    const selected = statesList.find((s) => String(s.id) === String(stateId));
     setSelectedState(selected ? toLocation(selected, "state_name") : null);
     setSelectedDistrict(null);
     setSelectedBlock(null);
@@ -147,8 +365,10 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
     if (selected) loadDistricts(selected.id);
   };
 
-  const handleDistrictChange = (e) => {
-    const selected = districtsList.find((d) => String(d.id) === e.target.value);
+  const handleDistrictChange = (districtId) => {
+    const selected = districtsList.find(
+      (d) => String(d.id) === String(districtId)
+    );
     setSelectedDistrict(
       selected ? toLocation(selected, "district_name") : null
     );
@@ -158,11 +378,38 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
     if (selected) loadBlocks(selected.id);
   };
 
-  const handleBlockChange = (e) => {
-    const selected = blocksList.find((b) => String(b.id) === e.target.value);
+  const handleBlockChange = (blockId) => {
+    const selected = blocksList.find((b) => String(b.id) === String(blockId));
     setSelectedBlock(selected ? toLocation(selected, "block_name") : null);
     setResult(null);
   };
+
+  const stateOptions = statesList.map((s) => ({
+    value: String(s.id),
+    label: s.state_name,
+    status: s.active_status === true,
+  }));
+
+  const districtOptions = districtsList.map((d) => ({
+    value: String(d.id),
+    label: d.district_name,
+    status: d.active_status === true,
+  }));
+
+  const blockOptions = blocksList.map((b) => ({
+    value: String(b.id),
+    label: b.block_name,
+    status: b.active_status === true,
+  }));
+
+  const geeAccountOptions = Object.entries(geeAccounts || {}).flatMap(
+    ([email, accounts]) =>
+      (Array.isArray(accounts) ? accounts : []).map((acc) => ({
+        value: String(acc.id),
+        label: acc.name,
+        group: email,
+      }))
+  );
 
   const blockInactive = selectedBlock && !selectedBlock.active_status;
   const canSync =
@@ -195,6 +442,7 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
             ...(force && { force: true }),
             ...(dryRun && { dry_run: true }),
             ...(skipBoundaries && { skip_boundaries: true }),
+            ...(withStac && { skip_stac: false }),
           }),
         }
       );
@@ -239,42 +487,38 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <SelectField
                 label="State"
+                icon={Map}
+                accent="violet"
+                options={stateOptions}
                 value={selectedState?.id || ""}
                 onChange={handleStateChange}
                 placeholder="Select state"
-              >
-                {statesList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.state_name}
-                  </option>
-                ))}
-              </SelectField>
+                clearable
+              />
 
               <SelectField
                 label="District"
+                icon={Landmark}
+                accent="violet"
+                options={districtOptions}
                 value={selectedDistrict?.id || ""}
                 onChange={handleDistrictChange}
-                placeholder={selectedState ? "Select district" : "—"}
-              >
-                {districtsList.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.district_name}
-                  </option>
-                ))}
-              </SelectField>
+                placeholder={selectedState ? "Select district" : "Select state first"}
+                disabled={!selectedState}
+                clearable
+              />
 
               <SelectField
                 label="Tehsil"
+                icon={MapPin}
+                accent="violet"
+                options={blockOptions}
                 value={selectedBlock?.id || ""}
                 onChange={handleBlockChange}
-                placeholder={selectedDistrict ? "Select tehsil" : "—"}
-              >
-                {blocksList.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.block_name}
-                  </option>
-                ))}
-              </SelectField>
+                placeholder={selectedDistrict ? "Select tehsil" : "Select district first"}
+                disabled={!selectedDistrict}
+                clearable
+              />
             </div>
 
             {blockInactive && (
@@ -286,29 +530,7 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
           </FormSection>
 
           <FormSection title="What to sync">
-            <SelectField
-              label={
-                <>
-                  Layer type
-                  <span className="text-gray-400 font-normal">(optional)</span>
-                </>
-              }
-              value={layerType}
-              onChange={(e) => setLayerType(e.target.value)}
-              placeholder="All layers"
-            >
-              {LAYER_GROUPS.map((group) => (
-                <optgroup key={group.label} label={group.label}>
-                  {group.layers.map((layer) => (
-                    <option key={layer.name} value={layer.name}>
-                      {layer.isChild
-                        ? `\u00A0\u00A0\u21B3 ${layer.name}`
-                        : layer.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </SelectField>
+            <LayerTypeSelect value={layerType} onChange={setLayerType} />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <SelectField
@@ -318,16 +540,16 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
                     <span className="text-gray-400 font-normal">(optional)</span>
                   </>
                 }
+                icon={Database}
+                accent="violet"
+                options={SOURCE_OPTIONS}
                 value={source}
-                onChange={(e) => setSource(e.target.value)}
+                onChange={setSource}
                 placeholder="All (local + GEE)"
-              >
-                {SOURCE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </SelectField>
+                emptyOptionLabel="All (local + GEE)"
+                clearable
+                searchable={false}
+              />
 
               {includesGee && (
                 <SelectField
@@ -337,20 +559,15 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
                       <span className="text-gray-400 font-normal">(optional)</span>
                     </>
                   }
+                  icon={Satellite}
+                  accent="violet"
+                  options={geeAccountOptions}
                   value={geeAccountId}
-                  onChange={(e) => setGeeAccountId(e.target.value)}
+                  onChange={setGeeAccountId}
                   placeholder="Default account"
-                >
-                  {Object.entries(geeAccounts).map(([email, accounts]) => (
-                    <optgroup key={email} label={email}>
-                      {accounts.map((acc) => (
-                        <option key={acc.id} value={String(acc.id)}>
-                          {acc.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </SelectField>
+                  emptyOptionLabel="Default account"
+                  clearable
+                />
               )}
             </div>
 
@@ -363,9 +580,15 @@ const SyncGeoserver = ({ prefillState, prefillDistrict, prefillBlock }) => {
               />
               <Toggle
                 label="Skip boundaries"
-                description="Don't push the tehsil's panchayat_boundaries and mws layers"
+                description="Don't push the tehsil's admin boundaries and mws layers"
                 checked={skipBoundaries}
                 onChange={setSkipBoundaries}
+              />
+              <Toggle
+                label="Sync with STAC"
+                description="Allow per-layer STAC auto-trigger on each synced layer (skipped by default to avoid contention)"
+                checked={withStac}
+                onChange={setWithStac}
               />
               <Toggle
                 label="Dry run"
