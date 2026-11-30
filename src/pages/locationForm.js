@@ -239,7 +239,7 @@ const isLocalLayer = layersData?.layers_json[layerName]?.server === "local";
     const token = sessionStorage.getItem("accessToken");
 
    const apiUrl = isLocalLayer
-  ? `${process.env.REACT_APP_LAYER_API_URL_LOCAL}api/v1/${apiUrlSuffix}`
+  ? `${process.env.REACT_APP_BASEURL_LC}api/v1/${apiUrlSuffix}`
   : `${process.env.REACT_APP_BASEURL}api/v1/${apiUrlSuffix}`;
     setIsLoading(true);
 
