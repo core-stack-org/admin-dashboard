@@ -4365,7 +4365,7 @@ console.log("CLEAN TEMPLATE:", cleanTemplate);
                           <p className="text-sm font-semibold text-slate-800 truncate">
                             Click{" "}
                             <a
-                              href="https://docs.google.com/spreadsheets/d/1EUkK0ZGXHnQlQdAK88HH-Mar-rOncHzHPbfOetaLbKE/edit?gid=125362813#gid=125362813"
+                              href="https://docs.google.com/spreadsheets/d/1lOoMKZG9w829PJl8TjFiWls8mDPiqiz_/edit?usp=sharing&ouid=100439018297069018549&rtpof=true&sd=true"
                               className="text-blue-600"
                               target="_blank"
                               rel="noopener noreferrer"

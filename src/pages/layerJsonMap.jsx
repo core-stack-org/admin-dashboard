@@ -62,7 +62,7 @@ const MAP_TYPES_BY_COMPUTE = {
   local: LOCAL_MAP_TYPES,
 };
 
-const getLocalAccessToken = async (username, password) => {
+export const getLocalAccessToken = async (username, password) => {
   const response = await fetch(LOCAL_AUTH_URL, {
     method: "POST",
     headers: {

@@ -9,6 +9,7 @@ import {
   PageCard,
   SubmitButton,
 } from "./formControls";
+import { getLocalAccessToken } from "./layerJsonMap";
 
 const LocationFormComponent = ({ currentUser }) => {
   const location = useLocation();
@@ -34,6 +35,8 @@ const LocationFormComponent = ({ currentUser }) => {
     2017,
     new Date().getFullYear() - 2,
   ];
+
+const isLocalLayer = layersData?.layers_json[layerName]?.server === "local";
 
   const layers = Object.keys(layersData.layers_json).map((key) => {
     const label = key
@@ -226,20 +229,27 @@ const LocationFormComponent = ({ currentUser }) => {
       return;
     }
 
-    if (!selectedGEEAccount) {
-      toast.error("Please select GEE account.");
-      return;
-    }
+  if (!isLocalLayer && !selectedGEEAccount) {
+  toast.error("Please select GEE account.");
+  return;
+}
     const selectedLayer = layersData.layers_json[layerName];
     const apiUrlSuffix = selectedLayer.api_url.split("/").slice(-2).join("/");
 
     const token = sessionStorage.getItem("accessToken");
 
-    const apiUrl = `${process.env.REACT_APP_BASEURL}api/v1/${apiUrlSuffix}`;
-
+   const apiUrl = isLocalLayer
+  ? `${process.env.REACT_APP_LAYER_API_URL_LOCAL}api/v1/${apiUrlSuffix}`
+  : `${process.env.REACT_APP_BASEURL}api/v1/${apiUrlSuffix}`;
     setIsLoading(true);
 
     try {
+      const authToken = isLocalLayer
+  ? await getLocalAccessToken(
+      currentUser?.loginCredentials?.username,
+      currentUser?.loginCredentials?.password
+    )
+  : token;
       let response;
       if (layerName === "FES CLART") {
         if (!selectedFile) {
@@ -268,7 +278,7 @@ const LocationFormComponent = ({ currentUser }) => {
           state: state.name,
           district: district.name,
           block: block.name,
-          gee_account_id: selectedGEEAccount,
+  ...(!isLocalLayer && { gee_account_id: selectedGEEAccount }),
         };
 
         if (layerName === "LULC Farm Boundaries" || layerName === "LULC V4") {
@@ -288,7 +298,7 @@ const LocationFormComponent = ({ currentUser }) => {
           headers: {
             "Content-Type": "application/json",
             "ngrok-skip-browser-warning": "420",
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${authToken}`,
           },
           body: JSON.stringify(payload),
         });
@@ -407,6 +417,7 @@ const LocationFormComponent = ({ currentUser }) => {
         <section>
           <SectionHeading>Layer Configuration</SectionHeading>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {!isLocalLayer && (
             <FormSelect
               label="GEE Account"
               icon={Satellite}
@@ -415,6 +426,7 @@ const LocationFormComponent = ({ currentUser }) => {
               onChange={setSelectedGEEAccount}
               placeholder="Select GEE account"
             />
+            )}
 
             {layerName === "FES CLART" && (
               <div>
