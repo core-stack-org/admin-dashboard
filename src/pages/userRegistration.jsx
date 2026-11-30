@@ -1,19 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { CheckCircle2, Eye, EyeOff } from "lucide-react";
-import Select from "react-select";
 import AsyncSelect from "react-select/async";
 import { toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import { ToastContainer } from "react-toastify";
 import { useNavigate } from "react-router-dom";
-import logo from "../assets/newLogo.png";
+import logo from "../assets/core_stack_logo.svg";
 
 const RegistrationForm = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [selectedOption, setSelectedOption] = useState(null);
-  const [selectedPermission, setSelectedPermission] = useState(null);
 
   const [showPasswordRules, setShowPasswordRules] = useState(false);
 
@@ -29,8 +25,9 @@ const RegistrationForm = () => {
     account_type: "",
     gender: "",
     age: "",
-    education: ""
+    education: "",
   });
+
   const passwordRequirements = [
     "At least 8 characters long",
     "At least 1 number",
@@ -42,7 +39,6 @@ const RegistrationForm = () => {
   const [errors, setErrors] = useState({});
 
   const loadOrganization = async () => {
-
     try {
       const response = await fetch(
         `${process.env.REACT_APP_BASEURL}/api/v1/auth/register/available_organizations`,
@@ -55,10 +51,6 @@ const RegistrationForm = () => {
         }
       );
       const data = await response.json();
-      // return data.map((org) => ({
-      //   value: org.id,
-      //   label: org.name,
-      // }));
       return [
         ...data.map((org) => ({
           value: org.id,
@@ -66,8 +58,8 @@ const RegistrationForm = () => {
         })),
         {
           value: "other_org",
-          label: "Other (Not Listed)"
-        }, // static option
+          label: "Other (Not Listed)",
+        },
       ];
     } catch (error) {
       console.error("Error fetching organizations:", error);
@@ -79,7 +71,6 @@ const RegistrationForm = () => {
     const { name } = e.target;
     let { value } = e.target;
 
-    // numeric-only username ko 10 digits tak limit karo
     if (name === "username" && /^\d+$/.test(value)) {
       value = value.slice(0, 10);
     }
@@ -115,13 +106,12 @@ const RegistrationForm = () => {
     if (!formData.last_name) newErrors.last_name = "Last name is required";
     if (!formData.username) newErrors.username = "User name is required";
     if (!formData.email) {
-        newErrors.email = "Email is required";
-      } else if (
-        !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(formData.email)
-      ) {
-        newErrors.email = "Invalid email format";
-      }
-    // Remove contact number as mandatory
+      newErrors.email = "Email is required";
+    } else if (
+      !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(formData.email)
+    ) {
+      newErrors.email = "Invalid email format";
+    }
     if (formData.contact_number) {
       if (!/^\d{10}$/.test(formData.contact_number)) {
         newErrors.contact_number = "Enter a valid 10-digit contact number";
@@ -155,7 +145,6 @@ const RegistrationForm = () => {
       newErrors.education = "Education is required";
     }
 
-
     return newErrors;
   };
 
@@ -179,20 +168,17 @@ const RegistrationForm = () => {
       registrationData.append("age", formData.age);
       registrationData.append("education_qualification", formData.education);
 
-      // optional
       if (formData.organization) {
         registrationData.append("organization", formData.organization);
       }
 
       try {
-        const token = sessionStorage.getItem("accessToken");
         const response = await fetch(
           `${process.env.REACT_APP_BASEURL}/api/v1/auth/register/`,
           {
             method: "POST",
             headers: {
               "ngrok-skip-browser-warning": "420",
-              // Authorization: `Bearer ${token}`,
             },
             body: registrationData,
           }
@@ -218,10 +204,9 @@ const RegistrationForm = () => {
             education: "",
           });
           setSelectedOption(null);
-          setSelectedPermission([]);
           setErrors({});
         } else {
-          const errorData = await response.json(); // Parse the JSON response
+          const errorData = await response.json();
           const errorMessages = Object.values(errorData).flat().join(", ");
           toast.error(
             errorMessages || "Registration failed. Please try again."
@@ -233,37 +218,83 @@ const RegistrationForm = () => {
       }
     }
   };
+
   const handleloginRedirect = () => {
-    navigate("/login");
+    navigate("/");
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-      <ToastContainer position="top-right" autoClose={3000} />
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="flex flex-col md:flex-row w-full max-w-5xl bg-white rounded-3xl shadow-xl ring-1 ring-gray-200/80">
+        {/* Left Green Brand Sidebar */}
+        <div className="relative md:w-1/4 overflow-hidden rounded-t-3xl md:rounded-tr-none md:rounded-l-3xl bg-gradient-to-br from-[#0d352c] via-[#144a3d] to-[#0a2620] text-white p-7 flex flex-col justify-between gap-10">
+          {/* Subtle topographic contour backdrop */}
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.09]"
+            viewBox="0 0 400 800"
+            fill="none"
+            preserveAspectRatio="xMidYMid slice"
+          >
+            <path
+              d="M-60 160 C80 90, 180 230, 320 160 S440 80, 480 150"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M-60 280 C90 200, 190 350, 340 270 S440 190, 480 260"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M-60 420 C100 340, 200 490, 350 400 S440 330, 480 410"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M-60 570 C110 490, 210 640, 360 550 S450 480, 480 560"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <circle cx="320" cy="120" r="110" stroke="currentColor" strokeWidth="1" />
+          </svg>
+          <div className="pointer-events-none absolute -top-16 -right-16 h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -left-16 h-56 w-56 rounded-full bg-teal-300/10 blur-3xl" />
 
-<div className="flex flex-col md:flex-row w-full max-w-5xl bg-white rounded-3xl shadow-2xl">
-          <div className="md:w-1/4 bg-slate-800 text-white p-6 flex flex-col justify-between gap-10 rounded-t-3xl md:rounded-tr-none md:rounded-l-3xl">
-          <img
-            src={logo}
-            alt="NRM Logo"
-            className="h-14 w-14 rounded-xl bg-white p-1 object-contain"
-          />
-          <div>
-            <h1 className="text-2xl font-bold leading-tight mb-2">
+          <div className="relative z-10 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/95 p-1 shadow-md shrink-0">
+              <img
+                src={logo}
+                alt="CoRE Stack"
+                className="h-full w-full rounded-lg object-contain"
+              />
+            </div>
+            <div>
+              <span className="text-base font-semibold tracking-tight text-white">
+                CoRE Stack
+              </span>
+              <p className="text-xs text-emerald-200/80">Dashboard</p>
+            </div>
+          </div>
+
+          <div className="relative z-10">
+            <h1 className="text-2xl font-semibold tracking-tight leading-tight mb-2.5 text-white">
               Create your account
             </h1>
-            <p className="text-sm text-slate-300">
+            <p className="text-sm text-emerald-100/75 leading-relaxed">
               Register to explore and manage your landscape on the dashboard.
             </p>
           </div>
-          <p className="text-sm text-slate-300">
+
+          <p className="relative z-10 text-sm text-emerald-100/80">
             Already have an account?{" "}
-            <span
+            <button
+              type="button"
               onClick={handleloginRedirect}
-              className="text-white font-bold cursor-pointer hover:underline"
+              className="text-white font-semibold hover:underline"
             >
               Login here
-            </span>
+            </button>
           </p>
         </div>
 
@@ -284,7 +315,7 @@ const RegistrationForm = () => {
                   name="first_name"
                   value={formData.first_name}
                   onChange={handleChange}
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                   placeholder="Enter first name"
                 />
               </label>
@@ -303,7 +334,7 @@ const RegistrationForm = () => {
                   name="last_name"
                   value={formData.last_name}
                   onChange={handleChange}
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                   placeholder="Enter last name"
                 />
               </label>
@@ -323,7 +354,7 @@ const RegistrationForm = () => {
                   value={formData.username}
                   onChange={handleChange}
                   onBlur={handleUsernameBlur}
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                   placeholder="Email, phone number or any username"
                 />
               </label>
@@ -335,7 +366,7 @@ const RegistrationForm = () => {
             {/* Email */}
             <div>
               <label className="flex flex-col gap-1">
-               <span className="text-xs font-semibold text-gray-600">
+                <span className="text-xs font-semibold text-gray-600">
                   Email <span className="text-red-500">*</span>
                 </span>
                 <input
@@ -344,7 +375,7 @@ const RegistrationForm = () => {
                   value={formData.email}
                   onChange={handleChange}
                   autoComplete="off"
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                   placeholder="name@example.com"
                 />
               </label>
@@ -364,12 +395,11 @@ const RegistrationForm = () => {
                   value={formData.contact_number || ""}
                   onChange={(e) => {
                     const value = e.target.value;
-                    // Allow only numbers (remove non-numeric characters)
                     if (/^\d{0,10}$/.test(value)) {
                       setFormData({ ...formData, contact_number: value });
                     }
                   }}
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                   placeholder="10-digit number"
                 />
               </label>
@@ -401,7 +431,7 @@ const RegistrationForm = () => {
                       onChange={handleChange}
                       className="peer sr-only"
                     />
-                    <div className="h-9 flex items-center justify-center rounded-md text-sm font-medium text-gray-600 cursor-pointer peer-checked:bg-white peer-checked:text-blue-600 peer-checked:font-bold peer-checked:shadow peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500">
+                    <div className="h-9 flex items-center justify-center rounded-md text-sm font-medium text-gray-600 cursor-pointer peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:font-semibold peer-checked:shadow peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500">
                       {g.l}
                     </div>
                   </label>
@@ -442,7 +472,7 @@ const RegistrationForm = () => {
                       }}
                       className="peer sr-only"
                     />
-                    <div className="h-9 flex items-center justify-center rounded-md text-sm font-medium text-gray-600 cursor-pointer peer-checked:bg-white peer-checked:text-blue-600 peer-checked:font-bold peer-checked:shadow peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500">
+                    <div className="h-9 flex items-center justify-center rounded-md text-sm font-medium text-gray-600 cursor-pointer peer-checked:bg-white peer-checked:text-emerald-700 peer-checked:font-semibold peer-checked:shadow peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500">
                       {t.l}
                     </div>
                   </label>
@@ -470,7 +500,6 @@ const RegistrationForm = () => {
                       age: value,
                     });
 
-                    // Validation for numbers only
                     if (value && !/^\d+$/.test(value)) {
                       setErrors((prev) => ({
                         ...prev,
@@ -485,7 +514,7 @@ const RegistrationForm = () => {
                   }}
                   inputMode="numeric"
                   pattern="[0-9]*"
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                   placeholder="Your age"
                 />
               </label>
@@ -504,7 +533,7 @@ const RegistrationForm = () => {
                   name="education"
                   value={formData.education}
                   onChange={handleChange}
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                 >
                   <option value="">Select Education Qualification</option>
                   <option value="No Formal Education">No Formal Education</option>
@@ -556,18 +585,20 @@ const RegistrationForm = () => {
                 }
                 classNamePrefix="react-select"
                 styles={{
-                  control: (provided) => ({
+                  control: (provided, state) => ({
                     ...provided,
                     minHeight: "40px",
                     height: "40px",
                     border: 0,
-                    borderBottom: "2px solid #D1D5DB",
+                    borderBottom: state.isFocused
+                      ? "2px solid #059669"
+                      : "2px solid #D1D5DB",
                     borderRadius: 0,
                     boxShadow: "none",
                     backgroundColor:
                       formData.account_type === "individual"
                         ? "#f3f4f6"
-                        : "transparent", // greyed
+                        : "transparent",
                     cursor:
                       formData.account_type === "individual"
                         ? "not-allowed"
@@ -588,8 +619,8 @@ const RegistrationForm = () => {
                   ...theme,
                   colors: {
                     ...theme.colors,
-                    primary25: "lightgray",
-                    primary: "gray",
+                    primary25: "#ecfdf5",
+                    primary: "#047857",
                   },
                 })}
               />
@@ -607,7 +638,7 @@ const RegistrationForm = () => {
                       organization: e.target.value,
                     })
                   }
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent px-0.5 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                 />
                 <p className="mt-2 text-sm text-amber-600">
                   Note: If your organization is not listed, please enter its
@@ -631,7 +662,7 @@ const RegistrationForm = () => {
                   autoComplete="off"
                   onFocus={() => setShowPasswordRules(true)}
                   onBlur={() => setShowPasswordRules(false)}
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent pl-0.5 pr-8 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent pl-0.5 pr-8 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                   placeholder="Enter password"
                 />
               </label>
@@ -670,7 +701,7 @@ const RegistrationForm = () => {
                     type={showConfirmPassword ? "text" : "password"}
                     value={formData.password_confirm}
                     onChange={handleChange}
-                    className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent pl-0.5 pr-8 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-blue-600"
+                    className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent pl-0.5 pr-8 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
                     placeholder="Re-enter password"
                   />
                 </label>
@@ -697,7 +728,7 @@ const RegistrationForm = () => {
           <div className="flex justify-center mt-8">
             <button
               type="submit"
-              className="px-10 h-11 rounded-lg bg-blue-500 text-white font-semibold hover:bg-blue-600 flex items-center"
+              className="px-10 h-11 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition-colors shadow-sm flex items-center"
             >
               <CheckCircle2 className="w-4 h-4 mr-2" /> Submit
             </button>
