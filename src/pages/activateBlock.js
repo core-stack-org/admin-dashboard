@@ -76,8 +76,7 @@ const ActivateBlock = () => {
   }, [locationType]);
 
   // HANDLE STATE CHANGE
-  const handleStateChange = (e) => {
-    const stateId = e.target.value;
+  const handleStateChange = (stateId) => {
     if (!stateId) {
       setSelectedState(null);
       setSelectedLocation({ id: "", name: "", active_status: null });
@@ -113,8 +112,7 @@ const ActivateBlock = () => {
   };
 
   // HANDLE DISTRICT CHANGE
-  const handleDistrictChange = (e) => {
-    const distId = e.target.value;
+  const handleDistrictChange = (distId) => {
     if (!distId) {
       setSelectedDistrict(null);
       // fallback selectedLocation should represent the most-specific selection
@@ -142,8 +140,7 @@ const ActivateBlock = () => {
   };
 
   // HANDLE BLOCK CHANGE
-  const handleBlockChange = (e) => {
-    const blockId = e.target.value;
+  const handleBlockChange = (blockId) => {
     if (!blockId) {
       setSelectedBlock(null);
       setSelectedLocation(
@@ -181,27 +178,14 @@ const ActivateBlock = () => {
         active,
       };
 
-      const [res, localRes] = await Promise.all([
-        // Existing API
-        fetch(
-          `${process.env.REACT_APP_BASEURL}/api/v1/activate_location/`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          }
-        ),
-
-        // Local API
-        fetch(
-          `${process.env.REACT_APP_LOCAL_API_BASE_URL}/api/v1/activate_location/`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          }
-        ),
-      ]);
+      const res = await fetch(
+        `${process.env.REACT_APP_BASEURL}/api/v1/activate_location/`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
 
       if (!res.ok) {
         let msg = "Failed to update status.";
@@ -225,16 +209,31 @@ const ActivateBlock = () => {
           ...(prev || {}),
           active_status: active,
         }));
+        setStatesList((prev) =>
+          prev.map((s) =>
+            String(s.id) === String(locId) ? { ...s, active_status: active } : s
+          )
+        );
       } else if (selectedLevel === "district") {
         setSelectedDistrict((prev) => ({
           ...(prev || {}),
           active_status: active,
         }));
+        setDistrictsList((prev) =>
+          prev.map((d) =>
+            String(d.id) === String(locId) ? { ...d, active_status: active } : d
+          )
+        );
       } else if (selectedLevel === "block") {
         setSelectedBlock((prev) => ({
           ...(prev || {}),
           active_status: active,
         }));
+        setBlocksList((prev) =>
+          prev.map((b) =>
+            String(b.id) === String(locId) ? { ...b, active_status: active } : b
+          )
+        );
       }
 
       // activated a state, load districts immediately for that state id
@@ -265,6 +264,24 @@ const ActivateBlock = () => {
     { value: "District", label: "District", icon: Landmark },
     { value: "Block", label: "Tehsil", icon: MapPin },
   ];
+
+  const stateOptions = statesList.map((s) => ({
+    value: String(s.id),
+    label: s.state_name,
+    status: s.active_status === true,
+  }));
+
+  const districtOptions = districtsList.map((d) => ({
+    value: String(d.id),
+    label: d.district_name,
+    status: d.active_status === true,
+  }));
+
+  const blockOptions = blocksList.map((b) => ({
+    value: String(b.id),
+    label: b.block_name,
+    status: b.active_status === true,
+  }));
 
   const isActive = selectedLocation.active_status === true;
   const hasSelection = selectedLocation.active_status !== null;
@@ -315,53 +332,47 @@ const ActivateBlock = () => {
               <FormSection title="Location">
                 <SelectField
                   label="State"
+                  icon={Map}
+                  accent="blue"
+                  options={stateOptions}
                   value={selectedState?.id || ""}
                   onChange={handleStateChange}
                   placeholder="Select a state"
-                >
-                  {statesList.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.state_name}
-                    </option>
-                  ))}
-                </SelectField>
+                  clearable
+                />
 
                 {locationType !== "State" && selectedState && (
                   <SelectField
                     label="District"
+                    icon={Landmark}
+                    accent="blue"
+                    options={districtOptions}
                     value={selectedDistrict?.id || ""}
                     onChange={handleDistrictChange}
                     placeholder="Select a district"
+                    clearable
                     disabledHint={
                       !selectedState.active_status &&
                       `Activate ${selectedState.name} first to manage its districts.`
                     }
-                  >
-                    {districtsList.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.district_name}
-                      </option>
-                    ))}
-                  </SelectField>
+                  />
                 )}
 
                 {locationType === "Block" && selectedDistrict && (
                   <SelectField
                     label="Tehsil"
+                    icon={MapPin}
+                    accent="blue"
+                    options={blockOptions}
                     value={selectedBlock?.id || ""}
                     onChange={handleBlockChange}
                     placeholder="Select a tehsil"
+                    clearable
                     disabledHint={
                       !selectedDistrict.active_status &&
                       `Activate ${selectedDistrict.name} first to manage its tehsils.`
                     }
-                  >
-                    {blocksList.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.block_name}
-                      </option>
-                    ))}
-                  </SelectField>
+                  />
                 )}
               </FormSection>
             )}
