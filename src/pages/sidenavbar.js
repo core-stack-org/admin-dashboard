@@ -1,33 +1,72 @@
-import React, { useState, useEffect } from "react";
-import { LogOut, Eye, EyeOff, PanelLeftClose, PanelLeftOpen,Bell,KeyRound } from "lucide-react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import React, { useState, useEffect, useRef } from "react";
 import {
-  faTachometerAlt,
-  faPlug,
-  faFileExcel,
-  faPlayCircle as faPlayCircleSolid,
-  faLayerGroup,
-  faEye,
-  faMap,
-  faListCheck,
-  faLocationDot,
-  faMapMarkerAlt,
-  faLocationArrow,
-  faShieldAlt,
-  faProjectDiagram,
-} from "@fortawesome/free-solid-svg-icons";
-
+  ChevronDown,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Map,
+  MapPin,
+  Network,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PlayCircle,
+  Plug,
+  ShieldCheck,
+  User,
+  X,
+} from "lucide-react";
 import logo from "../assets/core_stack_logo.svg";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import layersData from "../jsons/layers.json";
 import { toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import { ToastContainer } from "react-toastify";
 
-const SideNavbar = ({ currentuser, setCurrentUser,isSidebarCollapsed, setIsSidebarCollapsed, }) => {
+const ROUTE_TITLES = {
+  "/dashboard": "Dashboard",
+  "/moderation": "Moderation",
+  "/generateLayerJsonMap": "Layer Json Map",
+  "/activateBlock": "Activate & Sync",
+  "/generateExcel": "Generate Excel",
+  "/locationForm": "Request Data Layers",
+  "/generateApiKey": "API Keys",
+  "/layerStatus": "Layer Status",
+  "/users": "Users",
+  "/projects": "Projects",
+  "/projectsList": "Projects",
+  "/organizations": "Organizations",
+  "/create-project": "Create Project",
+  "/create-user": "Add Member",
+};
+
+const getPageTitle = (pathname) => {
+  if (ROUTE_TITLES[pathname]) return ROUTE_TITLES[pathname];
+  if (pathname.startsWith("/yuktdhara/")) return "Yuktdhara Integration";
+  if (pathname.startsWith("/generate-layers/")) {
+    const slug = pathname.replace("/generate-layers/", "");
+    return decodeURIComponent(slug).replace(/-/g, " ");
+  }
+  if (pathname.startsWith("/projects/")) return "Projects";
+  return "";
+};
+
+const SideNavbar = ({
+  currentuser,
+  setCurrentUser,
+  isSidebarCollapsed,
+  setIsSidebarCollapsed,
+}) => {
   const navigate = useNavigate();
-  const [isLayerOpen, setIsLayerOpen] = useState(false);
-  const [selectedLayer, setSelectedLayer] = useState(null);
+  const location = useLocation();
+  const dropdownRef = useRef(null);
+
+  const [isLayerOpen, setIsLayerOpen] = useState(() =>
+    location.pathname.startsWith("/generate-layers/")
+  );
   const [layerNames, setLayerNames] = useState([]);
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -39,59 +78,98 @@ const SideNavbar = ({ currentuser, setCurrentUser,isSidebarCollapsed, setIsSideb
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showProfileDetails, setShowProfileDetails] = useState(false);
-  // const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-
-  const toggleDropdown = () => {
-    setIsDropdownOpen(!isDropdownOpen);
-  };
-  console.log("currentuser", currentuser);
-
-  const [activeItem, setActiveItem] = useState(
-    sessionStorage.getItem("activeItem") || "Dashboard",
-  );
-  const [layers, setLayers] = useState([]);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   useEffect(() => {
-    const layers = Object.keys(layersData.layers_json).map((key) =>
-      key.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()),
+    const names = Object.keys(layersData.layers_json).map((key) =>
+      key.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
     );
-    setLayerNames(layers);
+    setLayerNames(names);
   }, []);
+
+  // Auto-open Generate Layers submenu when visiting a generate-layers route
   useEffect(() => {
-    sessionStorage.setItem("activeItem", activeItem);
-  }, [activeItem]);
+    if (location.pathname.startsWith("/generate-layers/")) {
+      setIsLayerOpen(true);
+    }
+  }, [location.pathname]);
+
+  // Close profile dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isDropdownOpen) return;
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setIsDropdownOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDropdownOpen]);
+
+  // Close password modal on Escape
+  useEffect(() => {
+    if (!isChangeModalOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setIsChangeModalOpen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isChangeModalOpen]);
+
+  const refreshAccessToken = async () => {
+    const refreshToken = sessionStorage.getItem("refreshToken");
+    const response = await fetch(
+      `${process.env.REACT_APP_BASEURL}api/v1/auth/token/refresh/`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ refresh: refreshToken }),
+      }
+    );
+
+    if (!response.ok) throw new Error("Failed to refresh token");
+
+    const data = await response.json();
+    sessionStorage.setItem("accessToken", data.access);
+    sessionStorage.setItem("refreshToken", data.refresh);
+
+    return {
+      access: data.access,
+      refresh: data.refresh,
+    };
+  };
 
   const handleLogout = async () => {
     let accessToken = sessionStorage.getItem("accessToken");
     let refreshToken = sessionStorage.getItem("refreshToken");
 
-    const logoutApiCall = async (token, refreshToken) => {
-      return fetch(`${process.env.REACT_APP_BASEURL}api/v1/auth/logout/`, {
+    const logoutApiCall = async (token, refToken) =>
+      fetch(`${process.env.REACT_APP_BASEURL}api/v1/auth/logout/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ refresh_token: refreshToken }),
+        body: JSON.stringify({ refresh_token: refToken }),
       });
-    };
 
     try {
       let response = await logoutApiCall(accessToken, refreshToken);
 
       if (response.status === 401 || response.status === 403) {
-        console.warn("Access token expired, refreshing...");
-        try {
-          const { access, refresh } = await refreshAccessToken(); // get both tokens
-          sessionStorage.setItem("accessToken", access);
-          sessionStorage.setItem("refreshToken", refresh);
-          accessToken = access;
-          refreshToken = refresh;
-          response = await logoutApiCall(accessToken, refreshToken);
-        } catch (refreshError) {
-          console.error(" Token refresh failed during logout:", refreshError);
-          throw refreshError;
-        }
+        const { access, refresh } = await refreshAccessToken();
+        sessionStorage.setItem("accessToken", access);
+        sessionStorage.setItem("refreshToken", refresh);
+        response = await logoutApiCall(access, refresh);
       }
 
       if (response.ok) {
@@ -103,40 +181,10 @@ const SideNavbar = ({ currentuser, setCurrentUser,isSidebarCollapsed, setIsSideb
         navigate("/");
       } else {
         const errorData = await response.json();
-        console.error(" Logout failed:", errorData);
+        console.error("Logout failed:", errorData);
       }
     } catch (error) {
-      console.error(" Error during logout:", error);
-    }
-  };
-
-  const refreshAccessToken = async () => {
-    const refreshToken = sessionStorage.getItem("refreshToken");
-    try {
-      const response = await fetch(
-        `${process.env.REACT_APP_BASEURL}api/v1/auth/token/refresh/`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ refresh: refreshToken }),
-        },
-      );
-
-      if (!response.ok) throw new Error("Failed to refresh token");
-
-      const data = await response.json();
-      sessionStorage.setItem("accessToken", data.access);
-      sessionStorage.setItem("refreshToken", data.refresh);
-
-      return {
-        access: data.access,
-        refresh: data.refresh,
-      };
-    } catch (error) {
-      console.error("Refresh token failed:", error);
-      throw error;
+      console.error("Error during logout:", error);
     }
   };
 
@@ -147,6 +195,7 @@ const SideNavbar = ({ currentuser, setCurrentUser,isSidebarCollapsed, setIsSideb
       new_password_confirm: newPassConfirm,
     };
 
+    setIsChangingPassword(true);
     try {
       const token = sessionStorage.getItem("accessToken");
       const response = await fetch(
@@ -159,17 +208,17 @@ const SideNavbar = ({ currentuser, setCurrentUser,isSidebarCollapsed, setIsSideb
             "ngrok-skip-browser-warning": "420",
           },
           body: JSON.stringify(payload),
-        },
+        }
       );
 
       if (!response.ok) {
         const errorDetails = await response.text();
         throw new Error(
-          `HTTP error! Status: ${response.status}. Details: ${errorDetails}`,
+          `HTTP error! Status: ${response.status}. Details: ${errorDetails}`
         );
       }
 
-      const result = await response.json();
+      await response.json();
       toast.success("Password updated successfully!");
       setOldPassword("");
       setNewPassword("");
@@ -178,6 +227,8 @@ const SideNavbar = ({ currentuser, setCurrentUser,isSidebarCollapsed, setIsSideb
     } catch (error) {
       console.error("Error changing password:", error);
       toast.error("Error changing password. Please try again.");
+    } finally {
+      setIsChangingPassword(false);
     }
   };
 
@@ -195,316 +246,148 @@ const SideNavbar = ({ currentuser, setCurrentUser,isSidebarCollapsed, setIsSideb
     setIsDropdownOpen(false);
   };
 
-  const accountType = currentuser?.user?.account_type?.toLowerCase();
+  const user = currentuser?.user || {};
+  const accountType = user?.account_type?.toLowerCase();
   const isIndividual = accountType === "individual";
-  // ROLE CHECKS
-  const isSuperAdmin = currentuser?.user?.is_superadmin === true;
-  
-
-  const userRoles = currentuser?.user?.groups?.map((r) => r.name) || [];
-
+  const isSuperAdmin = user?.is_superadmin === true;
+  const userRoles = user?.groups?.map((r) => r.name) || [];
   const isAdministrator =
     userRoles.includes("Administrator") || userRoles.includes("Org Admin");
-
   const isAppUser = userRoles.includes("App User");
   const isModerator = userRoles.includes("Moderator");
 
-  // Always visible to ALL users
+  const primaryRoleLabel = isSuperAdmin
+    ? "Super Admin"
+    : userRoles[0] || (isIndividual ? "Individual" : "Member");
+
+  const fullName =
+    [user.first_name, user.last_name].filter(Boolean).join(" ") ||
+    user.username ||
+    "Account";
+  const initials =
+    `${user.first_name?.charAt(0) || ""}${user.last_name?.charAt(0) || ""}`.toUpperCase() ||
+    user.username?.charAt(0)?.toUpperCase() ||
+    "U";
+
+  const yuktdharaPath = `/yuktdhara/organizations/${user.organization}/plans`;
+
   let menuItems = [];
 
-  // SUPERADMIN → SHOW ALL
-  // INDIVIDUAL USER → Show only App User menus
-if (isIndividual) {
-  menuItems = [
-    {
-      icon: <FontAwesomeIcon icon={faTachometerAlt} size="lg" />,
-      label: "Dashboard",
-      href: "/dashboard",
-    },
-    {
-      icon: <FontAwesomeIcon icon={faPlayCircleSolid} size="lg" />,
-      label: "How to use",
-      href: "https://www.youtube.com/watch?v=t-7lTkakA9Q",
-      external: true,
-    },
-    {
-      icon: <FontAwesomeIcon icon={faLocationArrow} size="lg" />,
-      label: "Request data layers",
-      href: "/locationForm",
-    },
-     {
-        icon: <KeyRound size={18} />,
-        label: "Generate API Key",
-        href: "/generateApiKey",
-      },
-  ];
-}
-  else if (isSuperAdmin) {
+  if (isIndividual) {
     menuItems = [
+      { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
       {
-        icon: <FontAwesomeIcon icon={faTachometerAlt} size="lg" />,
-        label: "Dashboard",
-        href: "/dashboard",
+        icon: PlayCircle,
+        label: "How to use",
+        href: "https://www.youtube.com/watch?v=t-7lTkakA9Q",
+        external: true,
       },
+      { icon: MapPin, label: "Request data layers", href: "/locationForm" },
+      { icon: KeyRound, label: "Generate API Key", href: "/generateApiKey" },
+    ];
+  } else if (isSuperAdmin) {
+    menuItems = [
+      { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
       {
-        icon: <FontAwesomeIcon icon={faPlayCircleSolid} size="lg" />,
+        icon: PlayCircle,
         label: "How to use",
         href: "https://www.youtube.com/watch?v=t-7lTkakA9Q&list=PLZ0pcz8ccRmI4rk-fjVOpxzJKMoY6-Jie&index=1",
         external: true,
       },
+      { icon: MapPin, label: "Request data layers", href: "/locationForm" },
       {
-        icon: <FontAwesomeIcon icon={faLocationArrow} size="lg" />,
-        label: "Request data layers",
-        href: "/locationForm",
-      },
-      {
-        icon: <FontAwesomeIcon icon={faShieldAlt} size="lg" />,
+        icon: ShieldCheck,
         label: "Moderation Dashboard",
         href: "/moderation",
       },
-      // {
-      //   icon: <FontAwesomeIcon icon={faListCheck} size="lg" />,
-      //   label: "Demand Status",
-      //   href: "/demandStatus",
-      // },
       {
-        icon: <FontAwesomeIcon icon={faShieldAlt} size="lg" />,
+        icon: Network,
         label: "Integration into Yuktdhara",
-        onClick: () =>
-          navigate(
-            `/yuktdhara/organizations/${currentuser.user.organization}/plans`
-          ),
+        href: yuktdharaPath,
       },
       {
-        icon: <FontAwesomeIcon icon={faPlug} size="lg" />,
-        label: "Activate Location",
-        href: "/activateBlock",
+        icon: Map,
+        label: "Layer Json Map",
+        href: "/generateLayerJsonMap",
       },
+      { icon: Plug, label: "Activate & Sync", href: "/activateBlock" },
       {
-        icon: <FontAwesomeIcon icon={faFileExcel} size="lg" />,
+        icon: FileSpreadsheet,
         label: "Generate Excel",
         href: "/generateExcel",
       },
       {
-        icon: <FontAwesomeIcon icon={faMap} size="lg" />,
-        label: "Layer Json Map",
-        href: "/generateLayerJsonMap",
-      },
-      // {
-      //   icon: <FontAwesomeIcon icon={faListCheck} size="lg" />,
-      //   label: "Layer Status",
-      //   href: "/layerStatus",
-      // },
-      {
-        icon: <FontAwesomeIcon icon={faLayerGroup} size="lg" />,
+        icon: Layers,
         label: "Generate Layers",
         isSubmenu: true,
-        layers: layers,
-        href: "/locationForm",
       },
     ];
-  }
-
-  // ADMINISTRATOR / ORG ADMIN
-  else if (isAdministrator) {
+  } else if (isAdministrator) {
     menuItems = [
+      { icon: LayoutDashboard, label: "Manage Projects", href: "/dashboard" },
+      { icon: ShieldCheck, label: "Moderate Plans", href: "/moderation" },
       {
-        icon: <FontAwesomeIcon icon={faTachometerAlt} size="lg" />,
-        label: "Manage Projects",
-        href: "/dashboard",
-      },
-       {
-        icon: <FontAwesomeIcon icon={faShieldAlt} size="lg" />,
-        label: "Moderate Plans",
-        href: "/moderation",
-      },
-      // {
-      //   icon: <FontAwesomeIcon icon={faListCheck} size="lg" />,
-      //   label: "Demand Status",
-      //   href: "/demandStatus",
-      // },
-      {
-        icon: <FontAwesomeIcon icon={faProjectDiagram} size="lg" />,
+        icon: Network,
         label: "Integration into Yuktdhara",
-          onClick: () =>
-          navigate(
-            `/yuktdhara/organizations/${currentuser.user.organization}/plans`
-          ),
+        href: yuktdharaPath,
       },
+      { icon: MapPin, label: "Request data layers", href: "/locationForm" },
       {
-        icon: <FontAwesomeIcon icon={faLocationArrow} size="lg" />,
-        label: "Request data layers",
-        href: "/locationForm",
-      },
-            {
-        icon: <FontAwesomeIcon icon={faPlayCircleSolid} size="lg" />,
+        icon: PlayCircle,
         label: "Quick tutorial",
         href: "https://www.youtube.com/watch?v=t-7lTkakA9Q",
         external: true,
       },
-      {
-        icon: <KeyRound size={18} />,
-        label: "Generate API Key",
-        href: "/generateApiKey",
-      },
-     
+      { icon: KeyRound, label: "Generate API Key", href: "/generateApiKey" },
     ];
-  }
-
-  // MODERATOR (NO DASHBOARD)
-  else if (isModerator) {
+  } else if (isModerator) {
     menuItems = [
+      { icon: ShieldCheck, label: "Moderate Plans", href: "/moderation" },
+      { icon: MapPin, label: "Request data layers", href: "/locationForm" },
       {
-        icon: <FontAwesomeIcon icon={faShieldAlt} size="lg" />,
-        label: "Moderate Plans",
-        href: "/moderation",
-      },
-      // {
-      //   icon: <FontAwesomeIcon icon={faListCheck} size="lg" />,
-      //   label: "Demand Status",
-      //   href: "/demandStatus",
-      // },
-      {
-        icon: <FontAwesomeIcon icon={faLocationArrow} size="lg" />,
-        label: "Request data layers",
-        href: "/locationForm",
-      },
-      {
-        icon: <FontAwesomeIcon icon={faPlayCircleSolid} size="lg" />,
+        icon: PlayCircle,
         label: "Quick Tutorial",
         href: "https://www.youtube.com/watch?v=t-7lTkakA9Q",
         external: true,
       },
-
     ];
-  }
-
-  // APP USER
-  else if (isAppUser) {
+  } else if (isAppUser) {
     menuItems = [
+      { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
       {
-        icon: <FontAwesomeIcon icon={faTachometerAlt} size="lg" />,
-        label: "Dashboard",
-        href: "/dashboard",
-      },
-      {
-        icon: <FontAwesomeIcon icon={faPlayCircleSolid} size="lg" />,
+        icon: PlayCircle,
         label: "How to use",
         href: "https://www.youtube.com/watch?v=t-7lTkakA9Q",
         external: true,
       },
-      {
-        icon: <FontAwesomeIcon icon={faLocationArrow} size="lg" />,
-        label: "Request data layers",
-        href: "/locationForm",
-      },
+      { icon: MapPin, label: "Request data layers", href: "/locationForm" },
     ];
-  }
-
-  // DEFAULT (fallback)
-  else {
+  } else {
     menuItems = [
+      { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
       {
-        icon: <FontAwesomeIcon icon={faTachometerAlt} size="lg" />,
-        label: "Dashboard",
-        href: "/dashboard",
-      },
-      // {
-      //   icon: <FontAwesomeIcon icon={faListCheck} size="lg" />,
-      //   label: "Demand Status",
-      //   href: "/demandStatus",
-      // },
-      {
-        icon: <FontAwesomeIcon icon={faPlayCircleSolid} size="lg" />,
+        icon: PlayCircle,
         label: "How to use",
         href: "https://www.youtube.com/watch?v=t-7lTkakA9Q",
         external: true,
       },
-      {
-        icon: <FontAwesomeIcon icon={faLocationArrow} size="lg" />,
-        label: "Request data layers",
-        href: "/locationForm",
-      },
+      { icon: MapPin, label: "Request data layers", href: "/locationForm" },
     ];
   }
 
-  // const menuItems = [
-  //   {
-  //     icon: <FontAwesomeIcon icon={faTachometerAlt} size="lg" />,
-  //     label: "Dashboard",
-  //     href: "/dashboard",
-  //   },
-  //   {
-  //     icon: <FontAwesomeIcon icon={faPlayCircleSolid} size="lg" />,
-  //     label: "How to use",
-  //     href: "https://www.youtube.com/watch?v=t-7lTkakA9Q&list=PLZ0pcz8ccRmI4rk-fjVOpxzJKMoY6-Jie&index=1",
-  //     external: true,
-  //   },
-
-  //   {
-  //     icon: <FontAwesomeIcon icon={faLocationArrow} size="lg" />,
-  //     label: "Request data layers",
-  //     href: "/locationForm",
-  //   },
-  //   {
-  //     icon: <FontAwesomeIcon icon={faShieldAlt} size="lg" />,
-  //     label: "Moderation Dashboard",
-  //     href: "/moderation",
-  //   },
-  // ];
-
-  // const showFullMenu =
-  //   isSuperAdmin ||
-  //   (userRoles.length > 0 &&
-  //     !userRoles.some((role) => {
-  //       return restrictedRoles.includes(role.name || role);
-  //     }));
-
-  // if (showFullMenu) {
-  //   menuItems.push(
-  //     {
-  //       icon: <FontAwesomeIcon icon={faPlug} size="lg" />,
-  //       label: "Activate Location",
-  //       href: "/activateBlock",
-  //     },
-  //     {
-  //       icon: <FontAwesomeIcon icon={faFileExcel} size="lg" />,
-  //       label: "Generate Excel",
-  //       href: "/generateExcel",
-  //     },
-  //     // {
-  //     //   icon: <FontAwesomeIcon icon={faEye} size="lg" />,
-  //     //   label: "Preview Layers",
-  //     //   href: "/previewLayers",
-  //     // },
-
-  //     {
-  //       icon: <FontAwesomeIcon icon={faMap} size="lg" />,
-  //       label: "Layer Json Map",
-  //       href: "/generateLayerJsonMap",
-  //     },
-
-  //     {
-  //       icon: <FontAwesomeIcon icon={faListCheck} size="lg" />,
-  //       label: "Layer Status",
-  //       href: "/layerStatus",
-  //     },
-
-  //     {
-  //       icon: <FontAwesomeIcon icon={faLayerGroup} size="lg" />,
-  //       label: "Generate Layers",
-  //       isSubmenu: true,
-  //       layers: layers,
-  //       href: "/locationForm",
-  //     }
-  //   );
-  // }
+  const isItemActive = (item) => {
+    if (item.external) return false;
+    if (item.isSubmenu) {
+      return location.pathname.startsWith("/generate-layers/");
+    }
+    if (item.href === yuktdharaPath) {
+      return location.pathname.startsWith("/yuktdhara/");
+    }
+    return location.pathname === item.href;
+  };
 
   const handleLayerClick = (layerLabel) => {
-    const selectedLayerData = layersData.layers_json[layerLabel]; // Get the layer details
-    setSelectedLayer(selectedLayerData);
-    setActiveItem(layerLabel);
-
+    const selectedLayerData = layersData.layers_json[layerLabel];
     navigate(`/generate-layers/${layerLabel.replace(/ /g, "-")}`, {
       state: {
         layerName: layerLabel,
@@ -514,374 +397,367 @@ if (isIndividual) {
     });
   };
 
+  const pageTitle = getPageTitle(location.pathname);
+
   return (
-    <div className="relative min-h-screen flex">
-      <ToastContainer position="top-right" autoClose={3000} />
-
-      {/* Sidebar */}
-      <div
-        className={`fixed top-0 left-0 h-screen bg-white text-purple-600 border-r border-purple-100 overflow-y-auto scrollbar-hide transition-all duration-300 ${isSidebarCollapsed ? "w-20" : "w-64"
-          }`}
-      >
-        <nav className="flex-1 px-4 py-6">
-            <div className={`flex mb-2 pb-2 border-b border-purple-100 mt-16 ${isSidebarCollapsed ? "justify-center" : "justify-end"}`}>
-    <button
-      onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-      className="p-1.5 rounded-lg hover:bg-purple-50 transition"
-      title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-    >
-      {isSidebarCollapsed ? (
-        <PanelLeftOpen size={18} className="text-purple-500" />
-      ) : (
-        <PanelLeftClose size={18} className="text-purple-500" />
-      )}
-    </button>
-  </div>
-          {/* <div className="mb-4 flex justify-end">
-  <button
-    onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-    className="p-2 rounded-lg hover:bg-purple-50 transition mt-16"
-  >
-    {isSidebarCollapsed ? (
-      <PanelLeftOpen size={20} />
-    ) : (
-      <PanelLeftClose size={20} />
-    )}
-  </button>
-</div> */}
-          <ul className="space-y-2 mt-2">
-            {menuItems.map((item, index) => (
-              <li key={index} className="relative group">
-                {!item.isSubmenu ? (
-                  item.external ? (
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`flex items-center w-full px-2 py-2 rounded-lg transition-colors ${activeItem === item.label
-                        ? "bg-purple-100 text-purple-700"
-                        : "hover:bg-purple-50"
-                        }`}
-                    >
-                   <div className="flex items-center w-full">
-  <div className="flex items-center gap-3">
-    <div className="w-5 h-5 flex items-center justify-center">
-      {item.icon}
-    </div>
-
-    {!isSidebarCollapsed && (
-      <span className="text-sm font-medium">
-        {item.label}
-      </span>
-    )}
-  </div>
-</div>
-                    </a>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        setActiveItem(item.label);
-                        item.onClick ? item.onClick() : navigate(item.href);
-                      }}
-                      className={`flex items-center w-full px-2 py-2 rounded-lg transition-colors ${activeItem === item.label
-                        ? "bg-purple-100 text-purple-700"
-                        : "hover:bg-purple-50"
-                        }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-5 h-5 flex items-center justify-center">
-                          {item.icon}
-                        </div>
-                        {!isSidebarCollapsed && (
-                          <span className="text-sm font-medium">
-                            {item.label}
-                          </span>
-                        )}
-                      </div>
-                     
-                    </button>
-                  )
-                ) : (
-                  <div>
-                    <button
-                      onClick={() => setIsLayerOpen(!isLayerOpen)}
-                      className={`flex items-center w-full px-2 py-2 rounded-lg transition-colors ${activeItem === item.label
-                        ? "bg-purple-100 text-purple-700"
-                        : "hover:bg-purple-50"
-                        }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-5 h-5 flex items-center justify-center">
-                          {item.icon}
-                        </div>
-                        {!isSidebarCollapsed && (
-                          <span className="text-sm font-medium">
-                            {item.label}
-                          </span>
-                        )}
-                        <span className="ml-auto">
-                          {isLayerOpen ? "▲" : "▼"}
-                        </span>
-                      </div>
-                    </button>
-                    {/* Dynamically Render Layers */}
-                    {isLayerOpen && layerNames.length > 0 && (
-                      <ul className="pl-6 mt-2 space-y-1">
-                        {layerNames.map((layer, idx) => (
-                          <li key={idx}>
-                            <button
-                              onClick={() => handleLayerClick(layer)}
-                              className={`block px-2 py-1 w-full rounded-lg text-left text-sm ${activeItem === layer
-                                ? "bg-purple-100 text-purple-700"
-                                : "hover:bg-purple-50"
-                                }`}
-                            >
-                              {layer}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </div>
-
-      {/* Top Navbar */}
-    <nav
-  className="fixed top-0 left-0 right-0 bg-white text-purple-600 h-16 z-20 border-b border-purple-100"
->
-        <div className="flex items-center h-full px-4 relative">
-          <div className="flex items-center gap-3 mt-4">
-                <img
-                  src={logo}
-                  alt="Logo"
-                  className="h-20 w-20 object-contain"
-                />
-
-                <span className="text-xl font-semibold text-purple-700">
-                  CoRE Stack
-                </span>
-              </div>
-
-          <div className=" ml-auto relative">
+    <>
+      {/* Top Header */}
+      <header className="fixed top-0 left-0 right-0 h-16 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200">
+        <div className="flex items-center justify-between h-full px-4">
+          {/* Left: Collapse toggle + Brand + Current section */}
+          <div className="flex items-center gap-3 min-w-0">
             <button
-              className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-purple-50 transition-colors"
-              onClick={toggleDropdown}
+              type="button"
+              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+              title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
-              <div className="w-9 h-9 rounded-full bg-purple-100 flex items-center justify-center">
-                <span className="text-sm font-bold text-purple-700">
-                  {currentuser?.user?.first_name?.charAt(0)?.toUpperCase() ||
-                    ""}
-                  {currentuser?.user?.last_name?.charAt(0)?.toUpperCase() || ""}
+              {isSidebarCollapsed ? (
+                <PanelLeftOpen size={18} />
+              ) : (
+                <PanelLeftClose size={18} />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate(isModerator ? "/moderation" : "/dashboard")}
+              className="flex items-center gap-2.5 rounded-lg pr-2 py-1 hover:bg-gray-50 transition-colors"
+            >
+              <img
+                src={logo}
+                alt="CoRE Stack"
+                className="h-9 w-9 rounded-lg object-contain shrink-0"
+              />
+              <span className="text-[15px] font-semibold tracking-tight text-gray-900 whitespace-nowrap">
+                CoRE Stack
+              </span>
+            </button>
+
+            {pageTitle && (
+              <div className="hidden sm:flex items-center gap-3 min-w-0">
+                <span className="h-5 w-px bg-gray-200 shrink-0" />
+                <span className="text-sm font-medium text-gray-500 truncate">
+                  {pageTitle}
                 </span>
               </div>
-              <svg
-                className={`w-4 h-4 text-purple-600 transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""
-                  }`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
+            )}
+          </div>
+
+          {/* Right: User profile menu */}
+          <div className="relative" ref={dropdownRef}>
+            <button
+              type="button"
+              onClick={() => setIsDropdownOpen((prev) => !prev)}
+              aria-expanded={isDropdownOpen}
+              className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1.5 rounded-full border border-transparent hover:border-gray-200 hover:bg-gray-50 transition-colors"
+            >
+              <div className="w-8 h-8 rounded-full bg-emerald-100 ring-1 ring-emerald-200/80 flex items-center justify-center shrink-0">
+                <span className="text-xs font-semibold text-emerald-800">
+                  {initials}
+                </span>
+              </div>
+              <div className="hidden sm:block text-left max-w-[160px]">
+                <p className="text-sm font-medium text-gray-800 leading-tight truncate">
+                  {fullName}
+                </p>
+                <p className="text-[11px] text-gray-500 leading-tight truncate">
+                  {primaryRoleLabel}
+                </p>
+              </div>
+              <ChevronDown
+                size={15}
+                className={`text-gray-400 transition-transform duration-200 ${
+                  isDropdownOpen ? "rotate-180" : ""
+                }`}
+              />
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute top-12 right-0 w-56 bg-white shadow-lg rounded-lg z-30 text-purple-800 overflow-hidden border animate-in fade-in duration-200">
-                {/* User info header */}
-                <div className="px-4 py-3 bg-purple-50 border-b">
-                  <p className="text-sm font-medium">
-                    {currentuser?.user?.first_name}{" "}
-                    {currentuser?.user?.last_name}
-                  </p>
-                  <p className="text-xs text-purple-500 truncate">
-                    {currentuser?.user?.email || "user@example.com"}
-                  </p>
+              <div className="absolute top-12 right-0 w-72 bg-white shadow-xl rounded-xl z-40 ring-1 ring-gray-200 overflow-hidden">
+                {/* User summary */}
+                <div className="px-4 py-3.5 bg-gray-50/80 border-b border-gray-100 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-emerald-100 ring-1 ring-emerald-200 flex items-center justify-center shrink-0">
+                    <span className="text-sm font-semibold text-emerald-800">
+                      {initials}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">
+                      {fullName}
+                    </p>
+                    <p className="text-xs text-gray-500 truncate">
+                      {user.email || "user@example.com"}
+                    </p>
+                  </div>
                 </div>
 
-                <ul>
-                  <li className="hover:bg-purple-50">
-                    <button
-                      onClick={() =>
-                        setShowProfileDetails(!showProfileDetails)
-                      }
-                      className="flex items-center justify-between w-full px-4 py-2 text-sm"
-                    >
-                      <div className="flex items-center">
-                        <svg
-                          className="w-4 h-4 mr-3 text-gray-500"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                          />
-                        </svg>
+                <div className="py-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowProfileDetails((prev) => !prev)}
+                    className="flex items-center justify-between w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <User size={16} className="text-gray-400" />
+                      Profile details
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={`text-gray-400 transition-transform duration-200 ${
+                        showProfileDetails ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
 
-                        Profile
-                      </div>
-
-                      <span className="text-xs">
-                        {showProfileDetails ? "▲" : "▼"}
-                      </span>
-                    </button>
-                  </li>
                   {showProfileDetails && (
-                    <div className="px-4 py-4 bg-purple-50 border-t border-b text-sm space-y-4 animate-in slide-in-from-top-2 duration-200">
-
-                      {/* Username */}
-                      <div className="flex items-center justify-between">
-                        <p className="text-gray-500">
-                          Username
-                        </p>
-
-                        <span className="mx-2 text-gray-400">
-                          -
+                    <div className="mx-3 my-1.5 px-3 py-2.5 rounded-lg bg-gray-50 border border-gray-100 text-xs space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-gray-500 shrink-0">Username</span>
+                        <span className="font-medium text-gray-800 truncate">
+                          {user.username || "—"}
                         </span>
-
-                        <p className="font-medium text-right">
-                          {currentuser?.user?.username || "-"}
-                        </p>
                       </div>
-
-                      {/* Email */}
-                      <div className="flex items-center justify-between">
-                        <p className="text-gray-500">
-                          Email
-                        </p>
-
-                        <span className="mx-2 text-gray-400">
-                          -
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-gray-500 shrink-0">Email</span>
+                        <span className="font-medium text-gray-800 truncate">
+                          {user.email || "—"}
                         </span>
-
-                        <p className="font-medium text-right break-all">
-                          {currentuser?.user?.email || "-"}
-                        </p>
                       </div>
-
-                      {/* Contact */}
-                      <div className="flex items-center justify-between">
-                        <p className="text-gray-500">
-                          Contact
-                        </p>
-
-                        <span className="mx-2 text-gray-400">
-                          -
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-gray-500 shrink-0">Contact</span>
+                        <span className="font-medium text-gray-800">
+                          {user.contact_number || "—"}
                         </span>
-
-                        <p className="font-medium text-right">
-                          {currentuser?.user?.contact_number || "1234567890"}
-                        </p>
                       </div>
-
-                      {/* Roles */}
-                      <div className="flex items-center justify-between">
-                        <p className="text-gray-500">
-                          Roles
-                        </p>
-
-                        <span className="mx-2 text-gray-400">
-                          -
-                        </span>
-
-                        <div className="flex flex-wrap gap-2 justify-end">
-                          {currentuser?.user?.groups?.map(
-                            (group, index) => (
+                      {userRoles.length > 0 && (
+                        <div className="flex items-start justify-between gap-2 pt-0.5">
+                          <span className="text-gray-500 shrink-0 mt-0.5">
+                            Roles
+                          </span>
+                          <div className="flex flex-wrap gap-1 justify-end">
+                            {userRoles.map((roleName, idx) => (
                               <span
-                                key={index}
-                                className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs"
+                                key={idx}
+                                className="px-2 py-0.5 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70 rounded-full text-[11px] font-medium"
                               >
-                                {group.name}
+                                {roleName}
                               </span>
-                            ),
-                          )}
+                            ))}
+                          </div>
                         </div>
-                      </div>
-
+                      )}
                     </div>
                   )}
-                  {/* New Change Password option */}
-                  <li className="hover:bg-purple-50">
-                    <button
-                      className="flex items-center w-full px-4 py-2 text-sm text-blue-600"
-                      onClick={openChangePasswordModal}
-                    >
-                      {/* Use whichever lock icon you prefer */}
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="w-4 h-4 mr-3 text-blue-500"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M10 2a4 4 0 00-4 4v2H5a2 2
-                            0 00-2 2v6a2 2 0 002 2h10a2 2
-                            0 002-2v-6a2 2 0 00-2-2h-1V6a4 4
-                            0 00-4-4zm0 12a1 1 0 110-2 1 1
-                            0 010 2z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                      Change Password
-                    </button>
-                  </li>
 
-                  <li className="border-t">
-                    <button
-                      className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50"
-                      onClick={handleLogout}
-                    >
-                      <svg
-                        className="w-4 h-4 mr-3 text-red-500"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                        />
-                      </svg>
-                      Logout
-                    </button>
-                  </li>
-                </ul>
+                  <button
+                    type="button"
+                    onClick={openChangePasswordModal}
+                    className="flex items-center gap-2.5 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                  >
+                    <Lock size={16} className="text-gray-400" />
+                    Change Password
+                  </button>
+                </div>
+
+                <div className="border-t border-gray-100 py-1.5">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex items-center gap-2.5 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <LogOut size={16} className="text-red-500" />
+                    Sign out
+                  </button>
+                </div>
               </div>
             )}
           </div>
         </div>
-      </nav>
+      </header>
+
+      {/* Left Sidebar */}
+      <aside
+        className={`fixed top-16 left-0 bottom-0 z-20 bg-white border-r border-gray-200 flex flex-col transition-all duration-300 ${
+          isSidebarCollapsed ? "w-20" : "w-64"
+        }`}
+      >
+        <nav className="flex-1 overflow-y-auto scrollbar-hide px-3 py-4">
+          <ul className="space-y-1">
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              const active = isItemActive(item);
+
+              const baseClasses = `group relative flex items-center w-full rounded-lg text-sm transition-colors ${
+                isSidebarCollapsed
+                  ? "justify-center px-0 py-2.5"
+                  : "gap-3 px-3 py-2.5"
+              } ${
+                active
+                  ? "bg-emerald-50 text-emerald-800 font-medium ring-1 ring-emerald-200/60"
+                  : "text-gray-600 hover:bg-gray-100/80 hover:text-gray-900"
+              }`;
+
+              const iconClasses = `shrink-0 transition-colors ${
+                active
+                  ? "text-emerald-600"
+                  : "text-gray-400 group-hover:text-gray-600"
+              }`;
+
+              if (item.isSubmenu) {
+                return (
+                  <li key={item.label}>
+                    <button
+                      type="button"
+                      title={isSidebarCollapsed ? item.label : undefined}
+                      onClick={() => {
+                        if (isSidebarCollapsed) {
+                          setIsSidebarCollapsed(false);
+                          setIsLayerOpen(true);
+                        } else {
+                          setIsLayerOpen((prev) => !prev);
+                        }
+                      }}
+                      className={baseClasses}
+                    >
+                      <Icon size={18} className={iconClasses} />
+                      {!isSidebarCollapsed && (
+                        <>
+                          <span className="truncate flex-1 text-left">
+                            {item.label}
+                          </span>
+                          <ChevronDown
+                            size={15}
+                            className={`text-gray-400 shrink-0 transition-transform duration-200 ${
+                              isLayerOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </>
+                      )}
+                    </button>
+
+                    {!isSidebarCollapsed &&
+                      isLayerOpen &&
+                      layerNames.length > 0 && (
+                        <ul className="mt-1 ml-5 pl-3 border-l border-gray-200 space-y-0.5">
+                          {layerNames.map((layer) => {
+                            const layerPath = `/generate-layers/${layer.replace(
+                              / /g,
+                              "-"
+                            )}`;
+                            const layerActive =
+                              decodeURIComponent(location.pathname) ===
+                              layerPath;
+                            return (
+                              <li key={layer}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleLayerClick(layer)}
+                                  className={`block w-full px-2.5 py-1.5 rounded-md text-left text-[13px] truncate transition-colors ${
+                                    layerActive
+                                      ? "bg-emerald-50 text-emerald-800 font-medium"
+                                      : "text-gray-600 hover:bg-gray-100/80 hover:text-gray-900"
+                                  }`}
+                                >
+                                  {layer}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                  </li>
+                );
+              }
+
+              if (item.external) {
+                return (
+                  <li key={item.label}>
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={isSidebarCollapsed ? item.label : undefined}
+                      className={baseClasses}
+                    >
+                      <Icon size={18} className={iconClasses} />
+                      {!isSidebarCollapsed && (
+                        <>
+                          <span className="truncate flex-1">{item.label}</span>
+                          <ExternalLink
+                            size={13}
+                            className="text-gray-300 group-hover:text-gray-500 shrink-0 transition-colors"
+                          />
+                        </>
+                      )}
+                    </a>
+                  </li>
+                );
+              }
+
+              return (
+                <li key={item.label}>
+                  <button
+                    type="button"
+                    title={isSidebarCollapsed ? item.label : undefined}
+                    onClick={() => navigate(item.href)}
+                    className={baseClasses}
+                  >
+                    <Icon size={18} className={iconClasses} />
+                    {!isSidebarCollapsed && (
+                      <span className="truncate">{item.label}</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </aside>
+
       {/* Change Password Modal */}
       {isChangeModalOpen && (
-        <div className="fixed inset-0 flex items-center justify-center z-40">
-          {/* Backdrop */}
+        <div
+          className="fixed inset-0 flex items-center justify-center z-50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="change-password-title"
+        >
           <div
-            className="absolute inset-0 bg-black opacity-50"
+            className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm"
             onClick={() => setIsChangeModalOpen(false)}
-          ></div>
+          />
 
-          <div className="bg-white rounded-lg shadow-lg z-50 p-6 w-96">
-            <h2 className="text-xl font-bold mb-4">Change Password</h2>
-            <form onSubmit={handleSubmitPasswordChange}>
-              {/* Current Password */}
-              <div className="mb-4">
-                <label className="block text-sm font-medium mb-1">
+          <div className="relative bg-white rounded-2xl shadow-2xl ring-1 ring-gray-200 z-10 w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                  <Lock size={16} />
+                </div>
+                <h2
+                  id="change-password-title"
+                  className="text-base font-semibold text-gray-900"
+                >
+                  Change Password
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsChangeModalOpen(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSubmitPasswordChange}
+              className="px-6 py-5 space-y-4"
+            >
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   Current Password
                 </label>
                 <div className="relative">
@@ -889,21 +765,21 @@ if (isIndividual) {
                     type={showOldPassword ? "text" : "password"}
                     value={oldPassword}
                     onChange={(e) => setOldPassword(e.target.value)}
-                    className="w-full px-3 py-2 pr-10 border rounded focus:outline-none focus:ring"
+                    required
+                    className="w-full rounded-lg border border-gray-300 px-3.5 py-2 pr-10 text-sm text-gray-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   />
                   <button
                     type="button"
                     onClick={() => setShowOldPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-purple-500"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600"
                   >
-                    {showOldPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    {showOldPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
               </div>
 
-              {/* New Password */}
-              <div className="mb-4">
-                <label className="block text-sm font-medium mb-1">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   New Password
                 </label>
                 <div className="relative">
@@ -911,22 +787,21 @@ if (isIndividual) {
                     type={showNewPassword ? "text" : "password"}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-3 py-2 pr-10 border rounded focus:outline-none focus:ring"
                     required
+                    className="w-full rounded-lg border border-gray-300 px-3.5 py-2 pr-10 text-sm text-gray-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-purple-500"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600"
                   >
-                    {showNewPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    {showNewPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
               </div>
 
-              {/* Confirm New Password */}
-              <div className="mb-4">
-                <label className="block text-sm font-medium mb-1">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   Confirm New Password
                 </label>
                 <div className="relative">
@@ -934,44 +809,44 @@ if (isIndividual) {
                     type={showConfirmPassword ? "text" : "password"}
                     value={newPasswordConfirm}
                     onChange={(e) => setNewPasswordConfirm(e.target.value)}
-                    className="w-full px-3 py-2 pr-10 border rounded focus:outline-none focus:ring"
                     required
+                    className="w-full rounded-lg border border-gray-300 px-3.5 py-2 pr-10 text-sm text-gray-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-purple-500"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600"
                   >
                     {showConfirmPassword ? (
-                      <EyeOff size={20} />
+                      <EyeOff size={17} />
                     ) : (
-                      <Eye size={20} />
+                      <Eye size={17} />
                     )}
                   </button>
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  className="mr-4 px-4 py-2 rounded bg-purple-200 text-purple-700"
                   onClick={() => setIsChangeModalOpen(false)}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded bg-blue-600 text-white"
+                  disabled={isChangingPassword}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 transition-colors shadow-sm"
                 >
-                  Change Password
+                  {isChangingPassword ? "Updating..." : "Update Password"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 

@@ -9,9 +9,9 @@ import {
   SubmitButton,
 } from "./formControls";
 
-const LOCAL_API_BASE_URL = "https://www.cse.iitd.ernet.in/act4dws6/";
+const LOCAL_API_BASE_URL = "https://www.cse.iitd.ac.in/act4dws6/";
 const LOCAL_AUTH_URL =
-  "https://www.cse.iitd.ernet.in/act4dws6/api/v1/auth/login/";
+  "https://www.cse.iitd.ac.in/act4dws6/api/v1/auth/login/";
 
 const COMPUTE_OPTIONS = [
   { value: "gee", label: "Google Earth Engine (GEE)" },
@@ -31,9 +31,8 @@ const GEE_MAP_TYPES = [
   },
   {
     value: "map_3",
-    label: "Map 3: NDVI, Drought, Stream Order, CLART and Site Suitability",
-    description:
-      "Covers NDVI Timeseries, Drought Causality, Stream Order, CLART and Site Suitability Layers",
+    label: "Map 3: NDVI and CLART",
+    description: "Covers NDVI Timeseries and CLART Layers",
   },
 ];
 
@@ -255,7 +254,7 @@ const LayerMapJsonComponent = ({ currentUser }) => {
   useEffect(() => {
     if (yearFieldsRequired) {
       setStartYear(2017);
-      setEndYear(2024);
+      setEndYear(2025);
     } else {
       setStartYear("");
       setEndYear("");
