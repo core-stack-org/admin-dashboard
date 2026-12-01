@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { CheckCircle2, Eye, EyeOff } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { CheckCircle2, Eye, EyeOff, Mail, RefreshCw } from "lucide-react";
 import AsyncSelect from "react-select/async";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
@@ -12,6 +12,17 @@ const RegistrationForm = () => {
   const [selectedOption, setSelectedOption] = useState(null);
 
   const [showPasswordRules, setShowPasswordRules] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  const apiBaseUrl = (process.env.REACT_APP_BASEURL || "").replace(/\/+$/, "");
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const [formData, setFormData] = useState({
     username: "",
@@ -174,7 +185,7 @@ const RegistrationForm = () => {
 
       try {
         const response = await fetch(
-          `${process.env.REACT_APP_BASEURL}/api/v1/auth/register/`,
+          `${apiBaseUrl}/api/v1/auth/register/?source=dashboard`,
           {
             method: "POST",
             headers: {
@@ -185,10 +196,22 @@ const RegistrationForm = () => {
         );
 
         if (response.ok) {
-          toast.success("User registered successfully!");
-          setTimeout(() => {
-            navigate("/dashboard");
-          }, 2000);
+          const data = await response.json();
+          const registeredEmail = data?.user?.email || formData.email;
+
+          if (data?.email_verification_required) {
+            setVerificationEmail(registeredEmail);
+            toast.success(
+              data.message ||
+                "Registration successful! Please check your email to verify your account."
+            );
+          } else {
+            toast.success("User registered successfully!");
+            setTimeout(() => {
+              navigate("/dashboard");
+            }, 2000);
+          }
+
           setFormData({
             username: "",
             email: "",
@@ -216,6 +239,35 @@ const RegistrationForm = () => {
         console.error("Error during registration:", error);
         toast.error("An error occurred. Please try again later.");
       }
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!verificationEmail || resending || resendCooldown > 0) return;
+    setResending(true);
+    try {
+      const response = await fetch(
+        `${apiBaseUrl}/api/v1/auth/resend-verification/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "420",
+          },
+          body: JSON.stringify({ email: verificationEmail }),
+        }
+      );
+      if (response.ok) {
+        toast.success("Verification email resent! Please check your inbox.");
+        setResendCooldown(60);
+      } else {
+        toast.error("Could not resend verification email. Please try again.");
+      }
+    } catch (error) {
+      console.error("Error resending verification email:", error);
+      toast.error("An error occurred. Please try again later.");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -298,7 +350,52 @@ const RegistrationForm = () => {
           </p>
         </div>
 
-        {/* FORM */}
+        {/* FORM OR EMAIL VERIFICATION CONFIRMATION */}
+        {verificationEmail ? (
+          <div className="flex-1 p-8 md:p-12 flex flex-col items-center justify-center text-center">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mb-5">
+              <Mail className="w-8 h-8" />
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-3">
+              Check your email
+            </h2>
+            <p className="text-gray-600 max-w-md mb-2">
+              We&apos;ve sent a verification link to{" "}
+              <span className="font-semibold text-gray-900">
+                {verificationEmail}
+              </span>
+              .
+            </p>
+            <p className="text-sm text-gray-500 max-w-md mb-8">
+              Please click the link in your inbox to verify your email address
+              before logging in.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center gap-3">
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resending || resendCooldown > 0}
+                className="px-6 h-11 rounded-lg border border-emerald-700 text-emerald-700 font-semibold hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${resending ? "animate-spin" : ""}`}
+                />
+                {resendCooldown > 0
+                  ? `Resend in ${resendCooldown}s`
+                  : resending
+                  ? "Sending..."
+                  : "Resend Verification Email"}
+              </button>
+              <button
+                type="button"
+                onClick={handleloginRedirect}
+                className="px-8 h-11 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition-colors shadow-sm"
+              >
+                Go to Login
+              </button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="flex-1 p-8 md:p-12">
           <h2 className="text-2xl font-bold text-gray-900 mb-7">
             User Registration
@@ -734,6 +831,7 @@ const RegistrationForm = () => {
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );
