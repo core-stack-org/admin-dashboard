@@ -495,23 +495,22 @@ const AdministratorDashboardNew = ({ currentUser }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-50 dark:to-slate-00 p-2 md:p-4">
-      <motion.div
-        initial="hidden"
-        animate="visible"
-        variants={containerVariants}
-        className="max-w-7xl mx-auto space-y-8"
-      >
-        <div className="text-center">
-          <h1 className="text-3xl font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
-            {organizationName}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d352c] via-[#144a3d] to-[#0a2620] px-7 py-6 text-white shadow-sm">
+        <div className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
+        <div className="relative z-10">
+          <p className="text-xs font-medium uppercase tracking-wider text-emerald-200/80 mb-1.5">
+            Organization Dashboard
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+            {organizationName || "Projects"}
           </h1>
         </div>
+      </section>
 
-        <div>
-          <ProjectsList statesList={statesList} currentUser={currentUser} />
-        </div>
-      </motion.div>
+      <div>
+        <ProjectsList statesList={statesList} currentUser={currentUser} />
+      </div>
     </div>
   );
 };
