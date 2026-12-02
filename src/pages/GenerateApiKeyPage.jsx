@@ -1,14 +1,30 @@
-import React, { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Eye, Copy, Trash2, KeyRound, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  Calendar,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  Plus,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 
-const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
+const MAX_KEYS = 2;
+
+const GenerateApiKeyPage = ({ currentUser, isStandalone = false }) => {
+  const navigate = useNavigate();
   const [keys, setKeys] = useState([]);
   const [generateLoading, setGenerateLoading] = useState(false);
   const [deactivateLoadingIndex, setDeactivateLoadingIndex] = useState(null);
   const [apiLoading, setApiLoading] = useState(true);
+  const [copiedIndex, setCopiedIndex] = useState(null);
 
-  // Fetch API keys on mount
   useEffect(() => {
     const fetchApiKeys = async () => {
       setApiLoading(true);
@@ -30,7 +46,7 @@ const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
         if (!response.ok)
           throw new Error(data.message || "Failed to fetch API keys");
 
-        const formattedKeys = data.api_keys.map((item) => ({
+        const formattedKeys = (data.api_keys || []).map((item) => ({
           key: item.api_key,
           show: false,
           status: item.is_active ? "Active" : "Inactive",
@@ -40,7 +56,7 @@ const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
         setKeys(formattedKeys);
       } catch (error) {
         console.error("Error fetching API keys:", error);
-        toast.error(" Failed to load API keys");
+        toast.error("Failed to load API keys.");
       } finally {
         setApiLoading(false);
       }
@@ -50,9 +66,9 @@ const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
   }, []);
 
   const generateApiKey = async () => {
-    if (keys.length >= 2) {
+    if (keys.length >= MAX_KEYS) {
       toast.warn(
-        "You can only have 2 active API keys. Please delete one before creating a new one."
+        "You can only have 2 active API keys. Please revoke one before creating a new one."
       );
       return;
     }
@@ -87,16 +103,16 @@ const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
         ...prev,
         {
           key: data.data?.api_key || "",
-          show: false,
+          show: true,
           status: "Active",
           expiry: expiryDate.toLocaleDateString(),
         },
       ]);
 
-      toast.success(" API Key generated successfully!");
+      toast.success("API Key generated successfully!");
     } catch (error) {
       console.error("Error generating API key:", error);
-      toast.error(" Failed to generate API Key");
+      toast.error("Failed to generate API Key.");
     } finally {
       setGenerateLoading(false);
     }
@@ -106,7 +122,7 @@ const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
     const token = sessionStorage.getItem("accessToken");
     const selectedKey = keys[index];
 
-    setDeactivateLoadingIndex(true);
+    setDeactivateLoadingIndex(index);
 
     try {
       const response = await fetch(
@@ -119,7 +135,7 @@ const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
           },
           body: JSON.stringify({
             action: "deactivate",
-            user_id: currentUser.user.id, // Make sure currentUser has .id
+            user_id: currentUser.user.id,
             api_key: selectedKey.key,
           }),
         }
@@ -129,21 +145,27 @@ const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
       if (!response.ok)
         throw new Error(data.detail || "Failed to deactivate key");
 
-      // Remove from UI
       setKeys((prev) => prev.filter((_, i) => i !== index));
-
-      toast.success(" API Key deactivated successfully!");
+      toast.success("API Key revoked successfully!");
     } catch (error) {
       console.error("Error deactivating API key:", error);
-      toast.error(" Failed to deactivate API Key");
+      toast.error("Failed to revoke API Key.");
     } finally {
-      setDeactivateLoadingIndex(false);
+      setDeactivateLoadingIndex(null);
     }
   };
 
-  const copyToClipboard = (key) => {
-    navigator.clipboard.writeText(key);
-    toast.info(" API Key copied to clipboard!");
+  const copyToClipboard = async (key, index) => {
+    try {
+      await navigator.clipboard.writeText(key);
+      setCopiedIndex(index);
+      toast.info("API Key copied to clipboard!");
+      setTimeout(() => {
+        setCopiedIndex((prev) => (prev === index ? null : prev));
+      }, 1800);
+    } catch {
+      toast.error("Unable to copy key.");
+    }
   };
 
   const toggleShowKey = (index) => {
@@ -154,202 +176,234 @@ const GenerateApiKeyPage = ({ currentUser,isStandalone = false }) => {
     );
   };
 
-return (
-  <div
-    className={`max-w-6xl mx-auto ${
-      isStandalone ? "mt-24" : ""
-    } px-6`}
-  >
-    <div className="bg-white rounded-3xl border border-purple-100 shadow-xl p-8">
+  const content = (
+    <div className="space-y-6">
+      {isStandalone && (
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard")}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-emerald-700 transition-colors"
+        >
+          <ArrowLeft size={16} />
+          Back to Dashboard
+        </button>
+      )}
 
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
-
-        <div className="flex items-center gap-5">
-          <div className="w-14 h-14 rounded-full bg-purple-100 flex items-center justify-center">
-            <KeyRound size={26} className="text-purple-600" />
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
+            <KeyRound size={21} />
           </div>
-
           <div>
-            <h1 className="text-3xl font-bold text-purple-600">
-              Manage API Key
-            </h1>
-            <p className="text-gray-500 mt-1">
-              Create and manage secure API access keys
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
+                API Keys
+              </h1>
+              {!apiLoading && (
+                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/80">
+                  {keys.length} / {MAX_KEYS} used
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-gray-500 mt-0.5">
+              Create and manage secure API keys for programmatic access.
             </p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={generateApiKey}
           disabled={generateLoading}
-          className="
-            bg-gradient-to-r
-            from-purple-600
-            to-violet-600
-            hover:from-purple-700
-            hover:to-violet-700
-            text-white
-            px-5
-            py-3
-            rounded-xl
-            font-medium
-            shadow-md
-            transition-all
-            flex
-            items-center
-            gap-2
-          "
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-800 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors"
         >
-          <Plus size={18} />
-          {generateLoading ? "Generating..." : "Generate API Key"}
+          {generateLoading ? (
+            <>
+              <Loader2 size={16} className="animate-spin" />
+              Generating...
+            </>
+          ) : (
+            <>
+              <Plus size={16} />
+              Generate API Key
+            </>
+          )}
         </button>
       </div>
 
-      <div className="border-b border-gray-200 mt-6 mb-8" />
-
       {/* Table Card */}
-      <div className="border border-purple-100 rounded-2xl overflow-hidden">
-
-        <table className="w-full">
-          <thead className="bg-purple-50">
-            <tr>
-              <th className="px-6 py-4 text-left text-purple-700 font-semibold">
-                Key
-              </th>
-              <th className="px-4 py-4 text-center text-purple-700 font-semibold">
-                Actions
-              </th>
-              <th className="px-4 py-4 text-center text-purple-700 font-semibold">
-                Status
-              </th>
-              <th className="px-4 py-4 text-center text-purple-700 font-semibold">
-                Expiry
-              </th>
-              <th className="px-4 py-4 text-center text-purple-700 font-semibold">
-                Action
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {apiLoading ? (
-              <tr>
-                <td
-                  colSpan="5"
-                  className="py-12 text-center text-gray-500"
-                >
-                  <span className="inline-block w-5 h-5 mr-2 border-2 border-purple-400 border-t-transparent rounded-full animate-spin" />
-                  Loading API Keys...
-                </td>
-              </tr>
-            ) : keys.length === 0 ? (
-              <tr>
-                <td colSpan="5" className="py-20">
-
-                  <div className="flex flex-col items-center justify-center">
-                    <div className="w-24 h-24 rounded-full bg-purple-100 flex items-center justify-center mb-4">
-                      <KeyRound
-                        size={42}
-                        className="text-purple-500"
-                      />
-                    </div>
-
-                    <h3 className="text-2xl font-semibold text-gray-800">
-                      No API key generated
-                    </h3>
-
-                    <p className="text-gray-500 mt-2">
-                      Click on Generate API Key to create one
-                    </p>
-                  </div>
-
-                </td>
-              </tr>
-            ) : (
-              keys.map((item, index) => (
-                <tr
-                  key={index}
-                  className="border-t hover:bg-purple-50/40 transition"
-                >
-                  <td className="px-6 py-4">
-                    <input
-                      type={item.show ? "text" : "password"}
-                      value={item.key}
-                      readOnly
-                      className="
-                        w-full
-                        px-3
-                        py-2
-                        border
-                        border-gray-200
-                        rounded-lg
-                        bg-gray-50
-                      "
-                    />
-                  </td>
-
-                  <td className="px-4 py-4 text-center">
-                    {!item.show ? (
-                      <button
-                        onClick={() => toggleShowKey(index)}
-                        className="text-gray-500 hover:text-purple-600"
-                      >
-                        <Eye size={18} />
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => copyToClipboard(item.key)}
-                        className="text-gray-500 hover:text-purple-600"
-                      >
-                        <Copy size={18} />
-                      </button>
-                    )}
-                  </td>
-
-                  <td className="px-4 py-4 text-center">
-                    <span
-                      className={`px-3 py-1 rounded-full text-sm font-medium ${
-                        item.status === "Active"
-                          ? "bg-green-100 text-green-700"
-                          : "bg-red-100 text-red-700"
-                      }`}
-                    >
-                      {item.status}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-4 text-center text-gray-700">
-                    {item.expiry}
-                  </td>
-
-                  <td className="px-4 py-4 text-center">
-                    <button
-                      onClick={() => deactivateKey(index)}
-                      disabled={deactivateLoadingIndex === index}
-                      className="
-                        text-gray-500
-                        hover:text-red-600
-                        transition
-                      "
-                    >
-                      {deactivateLoadingIndex === index ? (
-                        <span className="animate-spin">⏳</span>
-                      ) : (
-                        <Trash2 size={18} />
-                      )}
-                    </button>
-                  </td>
+      <section className="bg-white rounded-2xl ring-1 ring-gray-200 shadow-sm overflow-hidden">
+        {apiLoading ? (
+          <div className="divide-y divide-gray-100">
+            {Array.from({ length: 2 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="flex items-center justify-between gap-4 px-6 py-5 animate-pulse"
+              >
+                <div className="h-9 w-80 max-w-full rounded-lg bg-gray-200" />
+                <div className="h-6 w-16 rounded-full bg-gray-200" />
+                <div className="hidden sm:block h-4 w-24 rounded bg-gray-200" />
+                <div className="h-8 w-20 rounded-lg bg-gray-200" />
+              </div>
+            ))}
+          </div>
+        ) : keys.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70 mb-4">
+              <KeyRound size={26} />
+            </div>
+            <h2 className="text-base font-semibold text-gray-900">
+              No API keys yet
+            </h2>
+            <p className="text-sm text-gray-500 mt-1 max-w-sm mx-auto">
+              Generate an API key to authenticate scripts or external integrations with CoRE Stack.
+            </p>
+            <button
+              type="button"
+              onClick={generateApiKey}
+              disabled={generateLoading}
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:bg-emerald-300 transition-colors shadow-sm"
+            >
+              <Plus size={15} />
+              Generate API Key
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm text-left border-collapse">
+              <thead className="bg-gray-50/90 border-b border-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                <tr>
+                  <th className="px-6 py-3.5">API Key</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5">Expires</th>
+                  <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              </thead>
 
-      </div>
+              <tbody className="divide-y divide-gray-100">
+                {keys.map((item, index) => {
+                  const isCopied = copiedIndex === index;
+                  const isDeactivating = deactivateLoadingIndex === index;
+                  return (
+                    <tr
+                      key={item.key || index}
+                      className="hover:bg-emerald-50/40 transition-colors"
+                    >
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-2 max-w-xl">
+                          <input
+                            type={item.show ? "text" : "password"}
+                            value={item.key}
+                            readOnly
+                            aria-label="API Key"
+                            className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 font-mono text-xs text-gray-800 focus:outline-none focus:border-emerald-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => toggleShowKey(index)}
+                            title={item.show ? "Hide key" : "Reveal key"}
+                            aria-label={item.show ? "Hide key" : "Reveal key"}
+                            className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-emerald-700 transition-colors shrink-0"
+                          >
+                            {item.show ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(item.key, index)}
+                            title={isCopied ? "Copied!" : "Copy API key"}
+                            aria-label="Copy API key"
+                            className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-emerald-700 transition-colors shrink-0"
+                          >
+                            {isCopied ? (
+                              <Check size={16} className="text-emerald-600" />
+                            ) : (
+                              <Copy size={16} />
+                            )}
+                          </button>
+                        </div>
+                      </td>
+
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                            item.status === "Active"
+                              ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                              : "bg-red-50 text-red-700 ring-red-200"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              item.status === "Active"
+                                ? "bg-emerald-500"
+                                : "bg-red-500"
+                            }`}
+                          />
+                          {item.status}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-4 whitespace-nowrap text-gray-700 tabular-nums">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600">
+                          <Calendar size={14} className="text-gray-400" />
+                          {item.expiry}
+                        </span>
+                      </td>
+
+                      <td className="px-6 py-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => deactivateKey(index)}
+                          disabled={isDeactivating}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-red-600 ring-1 ring-red-200 hover:bg-red-50 disabled:opacity-50 transition-colors"
+                        >
+                          {isDeactivating ? (
+                            <>
+                              <Loader2 size={13} className="animate-spin" />
+                              Revoking...
+                            </>
+                          ) : (
+                            <>
+                              <Trash2 size={13} />
+                              Revoke
+                            </>
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Security Note Footer */}
+        <div className="flex items-center gap-2 px-6 py-3.5 bg-gray-50 border-t border-gray-100 text-xs text-gray-500">
+          <ShieldCheck size={15} className="shrink-0 text-emerald-600" />
+          <span>
+            Each account can maintain up to{" "}
+            <strong className="font-semibold text-gray-700">
+              {MAX_KEYS} active API keys
+            </strong>
+            . Keep your keys confidential and revoke any key that is no longer needed.
+          </span>
+        </div>
+      </section>
     </div>
-  </div>
-);
+  );
+
+  if (isStandalone) {
+    return (
+      <div className="min-h-screen bg-gray-50 pt-16">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {content}
+        </div>
+      </div>
+    );
+  }
+
+  return <div className="max-w-5xl mx-auto px-4 sm:px-6">{content}</div>;
 };
 
 export default GenerateApiKeyPage;
