@@ -1,409 +1,663 @@
-import React, { useState, useEffect } from "react";
-import { ToastContainer } from "react-toastify";
+import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Building2,
+  Check,
+  Droplets,
+  FolderPlus,
+  Globe,
+  Loader2,
+  Map,
+  MapPin,
+  Trees,
+  Users,
+  Waves,
+} from "lucide-react";
 import { toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
 import { useNavigate } from "react-router-dom";
+import { SelectField } from "./locationFields";
+
+const getBaseUrl = () => (process.env.REACT_APP_BASEURL || "").replace(/\/+$/, "");
+
+const APP_TYPES = [
+  {
+    value: "plantation",
+    label: "Plantations",
+    description: "Plantation planning & assessment",
+    icon: Trees,
+  },
+  {
+    value: "watershed",
+    label: "Watershed Planning",
+    description: "Watershed analysis & interventions",
+    icon: Waves,
+  },
+  {
+    value: "waterbody",
+    label: "Waterbody Rejuvenation",
+    description: "Surface waterbody mapping & plans",
+    icon: Droplets,
+  },
+  {
+    value: "community_engagement",
+    label: "Community Engagement",
+    description: "Participatory field workflows",
+    icon: Users,
+  },
+];
 
 const Project = ({ currentUser }) => {
   const navigate = useNavigate();
 
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
-  const [organization, setOrganization] = useState(null);
+  const [organization, setOrganization] = useState("");
   const [userId, setUserId] = useState(null);
   const [projectAppType, setProjectAppType] = useState("");
-  const [state, setState] = useState({ id: "", name: "" });
-  const [statesList, setStatesList] = useState([]);
 
+  const [stateId, setStateId] = useState("");
+  const [districtId, setDistrictId] = useState("");
+  const [blockId, setBlockId] = useState("");
+
+  const [statesList, setStatesList] = useState([]);
   const [districtsList, setDistrictsList] = useState([]);
   const [blocksList, setBlocksList] = useState([]);
-  const [district, setDistrict] = useState({ id: "", name: "" });
-  const [block, setBlock] = useState({ id: "", name: "" });
   const [organizationsList, setOrganizationsList] = useState([]);
 
-  useEffect(() => {
-    fetchStates();
-  }, []);
+  const [loadingStates, setLoadingStates] = useState(false);
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [loadingBlocks, setLoadingBlocks] = useState(false);
+  const [loadingOrgs, setLoadingOrgs] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState("");
 
-  const fetchStates = async () => {
-    try {
-      const response = await fetch(
-        `${process.env.REACT_APP_BASEURL}/api/v1/get_states/`,
-        {
+  const isSuperAdmin = Boolean(currentUser?.user?.is_superadmin);
+
+  useEffect(() => {
+    let active = true;
+    const fetchStates = async () => {
+      setLoadingStates(true);
+      try {
+        const response = await fetch(`${getBaseUrl()}/api/v1/get_states/`, {
           method: "GET",
           headers: {
             "content-type": "application/json",
             "ngrok-skip-browser-warning": "420",
           },
-        }
-      );
-      const data = await response.json();
-      const activeSortedStates = data.states
-        .filter((s) => s.active_status === true)
-        .sort((a, b) => a.state_name.localeCompare(b.state_name));
-
-      setStatesList(activeSortedStates);
-    } catch (error) {
-      console.error("Error fetching states:", error);
-    }
-  };
-
-  useEffect(() => {
-    if (currentUser?.user?.organization) {
-      setOrganization(currentUser.user.organization);
-      setUserId(currentUser.user.id);
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    if (currentUser?.user) {
-      setUserId(currentUser.user.id);
-
-      if (!currentUser.user.is_superadmin) {
-        // normal user → lock org
-        setOrganization(currentUser.user.organization);
-      } else {
-        // superadmin → fetch org list
-        loadOrganization();
+        });
+        const data = await response.json();
+        const activeSortedStates = (data.states || [])
+          .filter((s) => s.active_status === true)
+          .sort((a, b) => a.state_name.localeCompare(b.state_name));
+        if (active) setStatesList(activeSortedStates);
+      } catch (error) {
+        console.error("Error fetching states:", error);
+      } finally {
+        if (active) setLoadingStates(false);
       }
-    }
-  }, [currentUser]);
+    };
+    fetchStates();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const loadOrganization = async () => {
-    try {
-      const response = await fetch(
-        `${process.env.REACT_APP_BASEURL}api/v1/auth/register/available_organizations/`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            "ngrok-skip-browser-warning": "420",
-          },
-        }
+  useEffect(() => {
+    if (!currentUser?.user) return;
+    setUserId(currentUser.user.id);
+
+    if (!currentUser.user.is_superadmin) {
+      setOrganization(
+        currentUser.user.organization ? String(currentUser.user.organization) : ""
       );
-      const data = await response.json();
-      setOrganizationsList(data || []);
-    } catch (error) {
-      console.error("Error fetching organizations:", error);
-    }
-  };
-
-  const handleOrgChange = (e) => {
-    setOrganization(e.target.value);
-  };
-
-  const handleStateChange = (event) => {
-    const selectedValue = event.target.value;
-    if (!selectedValue) {
-      setState({ id: "", name: "" });
       return;
     }
 
-    const [state_id, state_name] = selectedValue.split("_");
-    setState({ id: state_id, name: state_name });
-  };
+    if (currentUser.user.organization) {
+      setOrganization(String(currentUser.user.organization));
+    }
+
+    let active = true;
+    const loadOrganizations = async () => {
+      setLoadingOrgs(true);
+      try {
+        const response = await fetch(
+          `${getBaseUrl()}/api/v1/auth/register/available_organizations/`,
+          {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+              "ngrok-skip-browser-warning": "420",
+            },
+          }
+        );
+        const data = await response.json();
+        if (active && Array.isArray(data)) {
+          const sorted = [...data].sort((a, b) =>
+            (a.name || "").localeCompare(b.name || "")
+          );
+          setOrganizationsList(sorted);
+        }
+      } catch (error) {
+        console.error("Error fetching organizations:", error);
+      } finally {
+        if (active) setLoadingOrgs(false);
+      }
+    };
+    loadOrganizations();
+    return () => {
+      active = false;
+    };
+  }, [currentUser]);
 
   useEffect(() => {
-    if (state.id) {
-      fetchDistricts(state.id);
+    if (!stateId) {
+      setDistrictsList([]);
+      setBlocksList([]);
+      return;
     }
-  }, [state.id]);
 
-  const fetchDistricts = async (stateId) => {
-    try {
-      const res = await fetch(
-        `${process.env.REACT_APP_BASEURL}/api/v1/get_districts/${stateId}/`
-      );
-      const data = await res.json();
-      const activeDistricts = (data.districts || []).filter(
-        (d) => d.active_status === true
-      );
+    let active = true;
+    const fetchDistricts = async () => {
+      setLoadingDistricts(true);
+      try {
+        const res = await fetch(
+          `${getBaseUrl()}/api/v1/get_districts/${stateId}/`
+        );
+        const data = await res.json();
+        const activeDistricts = (data.districts || [])
+          .filter((d) => d.active_status === true)
+          .sort((a, b) => a.district_name.localeCompare(b.district_name));
+        if (active) setDistrictsList(activeDistricts);
+      } catch (error) {
+        console.error("Error fetching districts:", error);
+      } finally {
+        if (active) setLoadingDistricts(false);
+      }
+    };
+    fetchDistricts();
+    return () => {
+      active = false;
+    };
+  }, [stateId]);
 
-      // Sort alphabetically by district_name
-      activeDistricts.sort((a, b) =>
-        a.district_name.localeCompare(b.district_name)
-      );
-
-      setDistrictsList(activeDistricts);
-      return activeDistricts;
-    } catch (error) {
-      console.error(error);
-      return [];
+  useEffect(() => {
+    if (!districtId) {
+      setBlocksList([]);
+      return;
     }
+
+    let active = true;
+    const fetchBlocks = async () => {
+      setLoadingBlocks(true);
+      try {
+        const res = await fetch(
+          `${getBaseUrl()}/api/v1/get_blocks/${districtId}/`
+        );
+        const data = await res.json();
+        const activeBlocks = (data.blocks || [])
+          .filter((b) => b.active_status === true)
+          .sort((a, b) => a.block_name.localeCompare(b.block_name));
+        if (active) setBlocksList(activeBlocks);
+      } catch (error) {
+        console.error("Error fetching blocks:", error);
+      } finally {
+        if (active) setLoadingBlocks(false);
+      }
+    };
+    fetchBlocks();
+    return () => {
+      active = false;
+    };
+  }, [districtId]);
+
+  const clearFieldError = (field) => {
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: "" }));
+    }
+    if (apiError) setApiError("");
   };
 
-  const fetchBlocks = async (districtId) => {
-    try {
-      const res = await fetch(
-        `${process.env.REACT_APP_BASEURL}/api/v1/get_blocks/${districtId}/`
-      );
-      const data = await res.json();
-      const activeBlocks = (data.blocks || [])
-        .filter((b) => b.active_status === true)
-        .sort((a, b) => a.block_name.localeCompare(b.block_name));
-      setBlocksList(activeBlocks);
+  const handleStateChange = (val) => {
+    setStateId(val);
+    setDistrictId("");
+    setBlockId("");
+    clearFieldError("state");
+  };
 
-      return activeBlocks;
-    } catch (error) {
-      console.error(error);
-      return [];
+  const handleDistrictChange = (val) => {
+    setDistrictId(val);
+    setBlockId("");
+  };
+
+  const validate = () => {
+    const nextErrors = {};
+    if (!projectName.trim()) {
+      nextErrors.name = "Project name is required.";
     }
-  };
-
-  const handleDistrictChange = (e) => {
-    const [id, name] = e.target.value.split("_");
-    setDistrict({ id, name });
-    setBlock({ id: "", name: "" });
-    fetchBlocks(id);
-  };
-
-  const handleBlockChange = (e) => {
-    const [id, name] = e.target.value.split("_");
-    setBlock({ id, name });
+    if (!projectAppType) {
+      nextErrors.appType = "Please select a project app type.";
+    }
+    if (!stateId) {
+      nextErrors.state = "Please select a state.";
+    }
+    if (isSuperAdmin && !organization) {
+      nextErrors.organization = "Please select an organization.";
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setApiError("");
+    if (!validate()) return;
 
-    if (!projectAppType) {
-      toast.error("Project App Type is required");
-      return;
-    }
-
-    if (!state.id) {
-      toast.error("State selection is required");
-      return;
-    }
+    const matchedOrg = organizationsList.find(
+      (o) => String(o.id) === String(organization)
+    );
+    const orgValue = matchedOrg
+      ? matchedOrg.id
+      : organization
+      ? Number(organization) || organization
+      : null;
 
     const formData = {
-      name: projectName,
-      description: projectDescription,
-      state_soi: parseInt(state.id),
-      district_soi: district?.id ? parseInt(district.id) : null,
-      tehsil_soi: block?.id ? parseInt(block.id) : null,
+      name: projectName.trim(),
+      description: projectDescription.trim(),
+      state_soi: parseInt(stateId, 10),
+      district_soi: districtId ? parseInt(districtId, 10) : null,
+      tehsil_soi: blockId ? parseInt(blockId, 10) : null,
       app_type: projectAppType,
-      enabled: true, // Ensuring it's included
+      enabled: true,
       created_by: userId,
       updated_by: userId,
-      organization: organization,
+      organization: orgValue,
     };
-    
+
+    setIsSubmitting(true);
     try {
       const token = sessionStorage.getItem("accessToken");
-      const apiPath =  projectAppType === "community_engagement" ? "api/v1/create_community/" : "api/v1/projects/";
+      const apiPath =
+        projectAppType === "community_engagement"
+          ? "/api/v1/create_community/"
+          : "/api/v1/projects/";
 
-      const response = await fetch(
-        `${process.env.REACT_APP_BASEURL}${apiPath}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(formData),
-        }
-      );
+      const response = await fetch(`${getBaseUrl()}${apiPath}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(formData),
+      });
 
       if (!response.ok) {
-        throw new Error("Failed to create project");
+        let message = "Failed to create project.";
+        try {
+          const errData = await response.json();
+          const detail =
+            errData?.detail ||
+            errData?.message ||
+            Object.values(errData || {}).flat().join(" ");
+          if (detail) message = detail;
+        } catch {}
+        setApiError(message);
+        toast.error(message);
+        return;
       }
+
       sessionStorage.setItem("formData", JSON.stringify(formData));
-      toast.success("Project created successfully");
-      setTimeout(() => {
-        navigate("/projects");
-      }, 2000);
+      toast.success("Project created successfully!");
+      navigate("/projects");
     } catch (error) {
       console.error("Error submitting project:", error);
-      toast.error("Failed to submit project");
+      const message = "Network error while creating project. Please try again.";
+      setApiError(message);
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
+  const stateOptions = statesList.map((s) => ({
+    value: String(s.id),
+    label: s.state_name,
+  }));
+
+  const districtOptions = districtsList.map((d) => ({
+    value: String(d.id),
+    label: d.district_name,
+  }));
+
+  const blockOptions = blocksList.map((b) => ({
+    value: String(b.id),
+    label: b.block_name,
+  }));
+
+  const organizationOptions = organizationsList.map((org) => ({
+    value: String(org.id),
+    label: org.name,
+  }));
+
   return (
-    <div className="flex flex-col min-h-screen overflow-y-auto px-32 pt-24">
-      <ToastContainer position="bottom-right" />
-
-      {/* Header */}
-      <div className="bg-violet-600 text-white px-6 py-4 flex justify-between items-center rounded-t-lg">
-        <h2 className="text-xl font-semibold">Create Project</h2>
+    <div className="min-h-screen bg-gray-50 pt-16">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <button
+          type="button"
           onClick={() => navigate(-1)}
-          className="text-white hover:bg-violet-700 rounded-full p-2 focus:outline-none"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-emerald-700 mb-4 transition-colors"
         >
-          <svg
-            className="w-5 h-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M6 18L18 6M6 6l12 12"
-            ></path>
-          </svg>
+          <ArrowLeft size={16} />
+          Back
         </button>
-      </div>
 
-      {/* Body */}
-      <div className="bg-white p-6 rounded-b-lg border border-gray-200 shadow-sm overflow-hidden">
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Project Name */}
-          <div>
-            <label className="block text-lg font-medium mb-2">
-              Project Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-              className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300"
-              placeholder="Enter project name eg., Gram Vaani Jamui (organization name District name)"
-              required
-            />
-          </div>
+        <section className="bg-white rounded-2xl ring-1 ring-gray-200 shadow-sm">
+          <div className="h-1 rounded-t-2xl bg-emerald-600" />
 
-          {/* Project Description */}
-          <div>
-            <label className="block text-lg font-medium mb-2">
-              Project Description
-            </label>
-            <textarea
-              value={projectDescription}
-              onChange={(e) => setProjectDescription(e.target.value)}
-              className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300"
-              placeholder="Enter project description"
-            />
-          </div>
+          {/* Header */}
+          <header className="flex items-center gap-4 px-6 sm:px-8 py-5 border-b border-gray-100">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <FolderPlus size={20} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold text-gray-900 leading-tight">
+                Create Project
+              </h1>
+              <p className="text-sm text-gray-500 mt-0.5">
+                Configure a new project, choose its app workflow, and set its geographic scope.
+              </p>
+            </div>
+          </header>
 
-          {/* Project App Type */}
-          <div>
-            <label className="block text-lg font-medium mb-2">
-              Select Project App Type <span className="text-red-500">*</span>
-            </label>
-            <select
-              value={projectAppType}
-              onChange={(e) => {
-                const selectedType = e.target.value;
-                setProjectAppType(selectedType);
-              }}
-              className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300"
-              required
-            >
-              <option value="" disabled>
-                Select app type
-              </option>
-              <option value="plantation">Plantations</option>
-              <option value="watershed">Watershed Planning</option>
-              <option value="waterbody">Waterbody Rejuvenation</option>
-              <option value="community_engagement">Community Engagement</option>
-            </select>
-          </div>
+          {/* Form */}
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="px-6 sm:px-8 py-6 space-y-7">
+              {apiError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
+                >
+                  <AlertCircle size={17} className="mt-0.5 shrink-0 text-red-500" />
+                  <span>{apiError}</span>
+                </div>
+              )}
 
-          {/* Location Dropdowns */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-lg font-medium mb-2">
-                State: <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={
-                  state.id && state.name ? `${state.id}_${state.name}` : ""
-                }
-                onChange={handleStateChange}
-                className="w-full px-4 py-3 border rounded-lg"
-              >
-                <option value="">Select State</option>
-                {statesList.map((state) => (
-                  <option
-                    key={state.id}
-                    value={`${state.id}_${state.state_name}`}
+              {/* Project Details */}
+              <div className="space-y-4">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  Project Details
+                </h2>
+
+                <div>
+                  <label
+                    htmlFor="project-name"
+                    className="block text-sm font-medium text-gray-700 mb-1.5"
                   >
-                    {state.state_name}
-                  </option>
-                ))}
-              </select>
+                    Project Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="project-name"
+                    type="text"
+                    autoFocus
+                    value={projectName}
+                    onChange={(e) => {
+                      setProjectName(e.target.value);
+                      clearFieldError("name");
+                    }}
+                    placeholder="e.g. Gram Vaani Jamui (Organization + District)"
+                    className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                      errors.name
+                        ? "border-red-300 focus:border-red-500 focus:ring-red-500/20"
+                        : "border-gray-300 hover:border-gray-400 focus:border-emerald-600 focus:ring-emerald-500/25"
+                    }`}
+                  />
+                  {errors.name && (
+                    <p className="mt-1.5 text-xs text-red-600">{errors.name}</p>
+                  )}
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="project-description"
+                      className="block text-sm font-medium text-gray-700"
+                    >
+                      Description{" "}
+                      <span className="text-xs font-normal text-gray-400">
+                        (Optional)
+                      </span>
+                    </label>
+                    <span className="text-xs text-gray-400">
+                      {projectDescription.length} chars
+                    </span>
+                  </div>
+                  <textarea
+                    id="project-description"
+                    rows={3}
+                    value={projectDescription}
+                    onChange={(e) => setProjectDescription(e.target.value)}
+                    placeholder="Describe the project goals, target villages, or key activities..."
+                    className="w-full rounded-lg border border-gray-300 hover:border-gray-400 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 shadow-sm resize-y transition-colors focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/25"
+                  />
+                </div>
+              </div>
+
+              {/* Project App Type */}
+              <div className="space-y-3 pt-2 border-t border-gray-100">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                    Project App Type <span className="text-red-500">*</span>
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {APP_TYPES.map(({ value, label, description, icon: Icon }) => {
+                    const selected = projectAppType === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => {
+                          setProjectAppType(value);
+                          clearFieldError("appType");
+                        }}
+                        className={`relative text-left rounded-xl p-3.5 border transition-all flex items-start gap-3 ${
+                          selected
+                            ? "border-emerald-600 bg-emerald-50/60 ring-2 ring-emerald-500/20"
+                            : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/60"
+                        }`}
+                      >
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                            selected
+                              ? "bg-emerald-600 text-white"
+                              : "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          <Icon size={18} />
+                        </div>
+                        <div className="min-w-0 flex-1 pr-5">
+                          <p
+                            className={`text-sm font-medium ${
+                              selected ? "text-emerald-950" : "text-gray-900"
+                            }`}
+                          >
+                            {label}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {description}
+                          </p>
+                        </div>
+                        {selected && (
+                          <span className="absolute top-3 right-3 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white">
+                            <Check size={12} strokeWidth={2.5} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.appType && (
+                  <p className="text-xs text-red-600">{errors.appType}</p>
+                )}
+              </div>
+
+              {/* Organization */}
+              <div className="space-y-4 pt-2 border-t border-gray-100">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  Organization
+                </h2>
+
+                {isSuperAdmin ? (
+                  <div>
+                    <SelectField
+                      label={
+                        <>
+                          Organization <span className="text-red-500">*</span>
+                        </>
+                      }
+                      icon={Building2}
+                      accent="emerald"
+                      options={organizationOptions}
+                      value={organization}
+                      onChange={(val) => {
+                        setOrganization(val);
+                        clearFieldError("organization");
+                      }}
+                      placeholder={
+                        loadingOrgs
+                          ? "Loading organizations..."
+                          : "Search or select an organization..."
+                      }
+                      disabled={loadingOrgs}
+                      emptyMessage="No organizations available"
+                      clearable
+                    />
+                    {errors.organization && (
+                      <p className="mt-1.5 text-xs text-red-600">
+                        {errors.organization}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 mb-1.5">
+                      <Building2 size={15} className="text-gray-400" />
+                      Organization
+                    </label>
+                    <input
+                      type="text"
+                      value={currentUser?.user?.organization_name || "—"}
+                      readOnly
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-600 cursor-not-allowed"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Geographic Scope */}
+              <div className="space-y-4 pt-2 border-t border-gray-100">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  Geographic Scope
+                </h2>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <SelectField
+                      label={
+                        <>
+                          State <span className="text-red-500">*</span>
+                        </>
+                      }
+                      icon={Globe}
+                      accent="emerald"
+                      options={stateOptions}
+                      value={stateId}
+                      onChange={handleStateChange}
+                      placeholder={
+                        loadingStates ? "Loading states..." : "Select state..."
+                      }
+                      disabled={loadingStates}
+                      emptyMessage="No active states"
+                      clearable
+                    />
+                    {errors.state && (
+                      <p className="mt-1.5 text-xs text-red-600">
+                        {errors.state}
+                      </p>
+                    )}
+                  </div>
+
+                  <SelectField
+                    label="District (Optional)"
+                    icon={Map}
+                    accent="emerald"
+                    options={districtOptions}
+                    value={districtId}
+                    onChange={handleDistrictChange}
+                    placeholder={
+                      !stateId
+                        ? "Select state first"
+                        : loadingDistricts
+                        ? "Loading districts..."
+                        : "Select district..."
+                    }
+                    disabled={!stateId || loadingDistricts}
+                    emptyMessage="No active districts"
+                    clearable
+                  />
+
+                  <SelectField
+                    label="Block (Optional)"
+                    icon={MapPin}
+                    accent="emerald"
+                    options={blockOptions}
+                    value={blockId}
+                    onChange={setBlockId}
+                    placeholder={
+                      !districtId
+                        ? "Select district first"
+                        : loadingBlocks
+                        ? "Loading blocks..."
+                        : "Select block..."
+                    }
+                    disabled={!districtId || loadingBlocks}
+                    emptyMessage="No active blocks"
+                    clearable
+                  />
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-lg font-medium mb-2">
-                District (Optional):
-              </label>
-              <select
-                value={
-                  district.id && district.name
-                    ? `${district.id}_${district.name}`
-                    : ""
-                }
-                onChange={handleDistrictChange}
-                className="w-full px-4 py-3 border rounded-lg"
+            {/* Footer */}
+            <div className="flex items-center justify-end gap-2.5 px-6 sm:px-8 py-4 bg-gray-50 border-t border-gray-100 rounded-b-2xl">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                disabled={isSubmitting}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 disabled:opacity-50 transition-colors"
               >
-                <option value="">Select District</option>
-                {districtsList.map((dist) => (
-                  <option
-                    key={dist.id}
-                    value={`${dist.id}_${dist.district_name}`}
-                  >
-                    {dist.district_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-lg font-medium mb-2">
-                Block (Optional):
-              </label>
-              <select
-                value={
-                  block.id && block.name ? `${block.id}_${block.name}` : ""
-                }
-                onChange={handleBlockChange}
-                className="w-full px-4 py-3 border rounded-lg"
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors shadow-sm"
               >
-                <option value="">Select Block</option>
-                {blocksList.map((blk) => (
-                  <option key={blk.id} value={`${blk.id}_${blk.block_name}`}>
-                    {blk.block_name}
-                  </option>
-                ))}
-              </select>
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  "Create Project"
+                )}
+              </button>
             </div>
-          </div>
-
-          {/* Organization Dropdown for superadmin */}
-          {currentUser?.user?.is_superadmin && (
-            <div>
-              <label className="block text-lg font-medium mb-2">
-                Organization: <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={organization || ""}
-                onChange={handleOrgChange}
-                className="w-full px-4 py-3 border rounded-lg"
-                required
-              >
-                <option value="">Select Organization</option>
-                {organizationsList.map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Submit */}
-          <div className="text-center">
-            <button
-              type="submit"
-              className="px-8 py-3 bg-violet-600 text-white rounded-md hover:bg-violet-700 transition text-lg"
-            >
-              Submit
-            </button>
-          </div>
-        </form>
+          </form>
+        </section>
       </div>
     </div>
   );

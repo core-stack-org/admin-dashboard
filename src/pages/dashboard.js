@@ -1,15 +1,15 @@
-import React,{useEffect} from "react";
+import React from "react";
 import SuperAdminDashboard from "./superAdminDashboard.jsx";
-import OrgAdminDashboard from "./orgAdminDashboard.jsx";
 import ProjectManagerDashboard from "./projectManagerDashboard.jsx";
 import AppUserDashboard from "./appUserDashboard.js";
 import Moderation from "./moderation.jsx";
-import AdministratorDashboardNew from "./AdministratorDashboardNew.jsx"
+import AdministratorDashboardNew from "./AdministratorDashboardNew.jsx";
+
 const Dashboard = ({ currentUser }) => {
   const getHighestPriorityRole = () => {
-      if (currentUser?.user?.account_type?.toLowerCase() === "individual") {
-    return "App User";
-  }
+    if (currentUser?.user?.account_type?.toLowerCase() === "individual") {
+      return "App User";
+    }
     if (currentUser?.user?.is_superadmin) {
       return "Super Admin";
     }
@@ -22,7 +22,7 @@ const Dashboard = ({ currentUser }) => {
       "Administrator",
       "Project Manager",
       "App User",
-      "Moderator"
+      "Moderator",
     ];
 
     for (const role of priorityOrder) {
@@ -31,16 +31,8 @@ const Dashboard = ({ currentUser }) => {
       }
     }
 
-    // If no known roles found, fallback to App User
     return "App User";
   };
-  const highestRole = getHighestPriorityRole();
-
-  // useEffect(() => {
-  //   if (highestRole === "Moderator") {
-  //     navigate("/moderation", { replace: true });
-  //   }
-  // }, [highestRole, navigate]);
 
   const renderContent = () => {
     const highestRole = getHighestPriorityRole();
@@ -54,20 +46,15 @@ const Dashboard = ({ currentUser }) => {
         return <AdministratorDashboardNew currentUser={currentUser} />;
       case "Project Manager":
         return <ProjectManagerDashboard currentUser={currentUser} />;
-        case "Moderator":
-          return <Moderation currentUser={currentUser}/>;
+      case "Moderator":
+        return <Moderation currentUser={currentUser} />;
       case "App User":
       default:
         return <AppUserDashboard currentUser={currentUser} />;
     }
   };
 
-  return (
-    <div className="p-4">
-      <h1 className="text-2xl font-bold mb-4">Dashboard</h1>
-      {renderContent()}
-    </div>
-  );
+  return <div className="pt-16 min-h-screen bg-gray-50">{renderContent()}</div>;
 };
 
 export default Dashboard;
