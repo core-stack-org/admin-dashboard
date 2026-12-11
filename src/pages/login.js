@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
 import logo from "../assets/core_stack_logo.svg";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import ReCAPTCHA from "react-google-recaptcha";
 
 const REMEMBERED_USERNAME_KEY = "corestack_remembered_username";
 
@@ -27,6 +28,8 @@ const LoginPage = ({ setCurrentUser }) => {
   const [loginErr, setLoginErr] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const recaptchaRef = useRef(null);
 
   const validateForm = () => {
     const newErrors = {};
@@ -48,12 +51,16 @@ const LoginPage = ({ setCurrentUser }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
+    if (!captchaToken) {
+      setLoginErr("Please complete the captcha");
+      return;
+    }
 
     setLoading(true);
     setLoginErr("");
     try {
       const response = await fetch(
-        `${process.env.REACT_APP_BASEURL}api/v1/auth/login/`,
+        `${process.env.REACT_APP_BASEURL}api/v1/auth/login/?source=dashboard`,
         {
           method: "POST",
           headers: {
@@ -62,6 +69,7 @@ const LoginPage = ({ setCurrentUser }) => {
           body: JSON.stringify({
             username: formData.username,
             password: formData.password,
+            captcha: captchaToken,
           }),
         }
       );
@@ -71,7 +79,10 @@ const LoginPage = ({ setCurrentUser }) => {
         try {
           const errData = await response.json();
           if (errData?.detail) errMessage = errData.detail;
+          else if (errData?.message) errMessage = errData.message;
         } catch {}
+        recaptchaRef.current?.reset();
+        setCaptchaToken("");
         throw new Error(errMessage);
       }
 
@@ -346,6 +357,18 @@ const LoginPage = ({ setCurrentUser }) => {
               />
               Remember my username
             </label>
+
+            <div className="flex justify-center">
+              <ReCAPTCHA
+                ref={recaptchaRef}
+                sitekey={process.env.REACT_APP_RECAPTCHA_SITE_KEY}
+                onChange={(token) => {
+                  setCaptchaToken(token || "");
+                  if (loginErr) setLoginErr("");
+                }}
+                onExpired={() => setCaptchaToken("")}
+              />
+            </div>
 
             <button
               type="submit"
