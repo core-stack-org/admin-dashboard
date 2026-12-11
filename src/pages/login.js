@@ -27,6 +27,11 @@ const LoginPage = ({ setCurrentUser }) => {
   const [loginErr, setLoginErr] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState("");
+  const [resendingVerification, setResendingVerification] = useState(false);
+  const [resendMsg, setResendMsg] = useState("");
+
+  const apiBaseUrl = (process.env.REACT_APP_BASEURL || "").replace(/\/+$/, "");
 
   const validateForm = () => {
     const newErrors = {};
@@ -51,9 +56,11 @@ const LoginPage = ({ setCurrentUser }) => {
 
     setLoading(true);
     setLoginErr("");
+    setUnverifiedEmail("");
+    setResendMsg("");
     try {
       const response = await fetch(
-        `${process.env.REACT_APP_BASEURL}api/v1/auth/login/`,
+        `${apiBaseUrl}/api/v1/auth/login/`,
         {
           method: "POST",
           headers: {
@@ -71,6 +78,10 @@ const LoginPage = ({ setCurrentUser }) => {
         try {
           const errData = await response.json();
           if (errData?.detail) errMessage = errData.detail;
+          else if (errData?.message) errMessage = errData.message;
+          if (response.status === 403 && errData?.email_not_verified) {
+            setUnverifiedEmail(errData.email || formData.username);
+          }
         } catch {}
         throw new Error(errMessage);
       }
@@ -102,6 +113,34 @@ const LoginPage = ({ setCurrentUser }) => {
       setLoginErr(err.message || "Authentication failed");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!unverifiedEmail || resendingVerification) return;
+    setResendingVerification(true);
+    setResendMsg("");
+    try {
+      const payload = unverifiedEmail.includes("@")
+        ? { email: unverifiedEmail }
+        : { username: unverifiedEmail };
+      const response = await fetch(
+        `${apiBaseUrl}/api/v1/auth/resend-verification/`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      if (response.ok) {
+        setResendMsg("Verification email sent! Please check your inbox.");
+      } else {
+        setResendMsg("Could not resend verification email. Please try again.");
+      }
+    } catch {
+      setResendMsg("Network error while resending verification email.");
+    } finally {
+      setResendingVerification(false);
     }
   };
 
@@ -250,7 +289,28 @@ const LoginPage = ({ setCurrentUser }) => {
               className="mb-5 flex items-start gap-2.5 rounded-lg bg-red-50 px-3.5 py-3 text-sm text-red-700 ring-1 ring-red-200"
             >
               <AlertCircle size={17} className="mt-0.5 shrink-0 text-red-500" />
-              <span>{loginErr}</span>
+              <div className="flex-1">
+                <span>{loginErr}</span>
+                {unverifiedEmail && (
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={resendingVerification}
+                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 underline disabled:opacity-50"
+                    >
+                      {resendingVerification
+                        ? "Sending verification email..."
+                        : "Resend verification email"}
+                    </button>
+                    {resendMsg && (
+                      <p className="mt-1 text-xs text-emerald-700">
+                        {resendMsg}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
