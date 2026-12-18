@@ -482,9 +482,20 @@ const ProjectsList = ({ currentUser }) => {
         Village: plan.village_name || "-",
         "Gram Panchayat": plan.gram_panchayat || "-",
         "Created By": plan.created_by_name || "-",
+        Completed: plan.is_completed ? "True" : "False",
+        "DPR Submitted": plan.is_dpr_generated ? "True" : "False",
+        "DPR Reviewed": plan.is_dpr_reviewed ? "True" : "False",
+        "DPR Approved": plan.is_dpr_approved ? "True" : "False",
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(rows);
+      const colWidths = Object.keys(rows[0] || {}).map((key) => ({
+        wch: Math.max(
+          key.length,
+          ...rows.map((row) => (row[key] ? row[key].toString().length : 10))
+        ) + 2,
+      }));
+      worksheet["!cols"] = colWidths;
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, "Plans");
 
