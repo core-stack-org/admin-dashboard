@@ -1,27 +1,32 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import {
-  CircularProgress,
   Tooltip,
-  IconButton,
   MenuItem,
   ListItemIcon,
   ListItemText,
   Menu,
   Popover,
-  Box,
-  Button,
 } from "@mui/material";
 import {
   Pencil,
   Trash2,
   Ban,
   CheckCircle,
-  ArrowLeftCircle,
+  ArrowLeft,
   MoreVertical,
   Download,
   ChevronDown,
+  FileText,
+  Search,
+  Plus,
+  X,
+  MapPin,
+  Map,
+  User,
+  CheckCircle2,
 } from "lucide-react";
+import { SelectField } from "./locationFields";
 import { toast } from "react-toastify";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
@@ -39,10 +44,19 @@ const AllPlans = () => {
   const [blocksCache, setBlocksCache] = useState({});
 
   const [anchorEl, setAnchorEl] = useState(null);
+  const [menuPlan, setMenuPlan] = useState(null);
   const open = Boolean(anchorEl);
   const [exportAnchorEl, setExportAnchorEl] = useState(null);
   const [exportScope, setExportScope] = useState("project"); // "project" | "organization"
   const [exportStatus, setExportStatus] = useState("completed"); // "completed" | "all"
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDistrict, setSelectedDistrict] = useState("");
+  const [selectedBlock, setSelectedBlock] = useState("");
+  const [selectedFacilitator, setSelectedFacilitator] = useState("");
+  const [selectedCompletion, setSelectedCompletion] = useState("");
+  const [planTab, setPlanTab] = useState("enabled"); // "enabled" | "disabled"
+  const [page, setPage] = useState(1);
+  const rowsPerPage = 10;
 
   const normalizeName = (str) =>
     str
@@ -217,8 +231,6 @@ const AllPlans = () => {
     }
   };
 
-  const handleMenuOpen = (event) => setAnchorEl(event.currentTarget);
-  const handleMenuClose = () => setAnchorEl(null);
 
   const handleDeletePlan = async (plan) => {
     if (!window.confirm("Are you sure you want to delete this plan?")) return; // optional confirmation
@@ -248,11 +260,71 @@ const AllPlans = () => {
     }
   };
 
-  const exportPlansToExcel = () => {
-    const filteredPlans = plans.filter((plan) => {
+  const fetchStatusTrackingMap = async (plansList, token) => {
+    const baseUrl = (process.env.REACT_APP_BASEURL || "").replace(/\/+$/, "");
+    const statusMap = {};
+    const batchSize = 10;
+
+    for (let i = 0; i < plansList.length; i += batchSize) {
+      const batch = plansList.slice(i, i + batchSize);
+      await Promise.all(
+        batch.map(async (plan) => {
+          const planId = plan.id || plan.plan_id;
+          if (!planId) return;
+          try {
+            const res = await fetch(
+              `${baseUrl}/api/v1/dpr_data/status-tracking-by-plan/?plan_id=${planId}`,
+              {
+                headers: { Authorization: `Bearer ${token}` },
+              }
+            );
+            if (!res.ok) return;
+            const trackingData = await res.json();
+            const row = trackingData?.results?.[0] || trackingData?.data?.[0];
+            const totals = row?.totals || {};
+
+            const submittedDemands = totals?.SUBMITTED?.demands ?? 0;
+            const submittedResources = totals?.SUBMITTED?.resources ?? 0;
+            const approvedDemands = totals?.APPROVED?.demands ?? 0;
+            const approvedResources = totals?.APPROVED?.resources ?? 0;
+
+            statusMap[planId] = {
+              isDprSubmitted:
+                submittedDemands > 0 ||
+                submittedResources > 0 ||
+                approvedDemands > 0 ||
+                approvedResources > 0,
+              isDprApproved: approvedDemands > 0 || approvedResources > 0,
+              totals,
+            };
+          } catch (err) {
+            console.error(`Status tracking fetch failed for plan ${planId}:`, err);
+          }
+        })
+      );
+    }
+
+    return statusMap;
+  };
+
+  const exportPlansToExcel = async () => {
+    const token = sessionStorage.getItem("accessToken");
+    const candidatePlans =
+      exportStatus === "completed"
+        ? plans.filter((plan) => plan.is_completed)
+        : plans;
+
+    const statusTrackingMap = await fetchStatusTrackingMap(
+      candidatePlans,
+      token
+    );
+
+    const filteredPlans = candidatePlans.filter((plan) => {
+      const planId = plan.id || plan.plan_id;
+      const tracking = statusTrackingMap[planId] || {};
       if (exportStatus === "completed") return plan.is_completed;
-      if (exportStatus === "dpr_submitted") return plan.is_dpr_generated;
-      if (exportStatus === "dpr_approved") return plan.is_dpr_approved;
+      if (exportStatus === "dpr_submitted") return tracking.isDprSubmitted;
+      if (exportStatus === "dpr_approved") return tracking.isDprApproved;
       return true; // "all"
     });
 
@@ -261,20 +333,24 @@ const AllPlans = () => {
       return;
     }
 
-    const dataToExport = filteredPlans.map((plan, index) => ({
-      "S. No": index + 1,
-      "Plan Name": plan.plan || "-",
-      State: getStateName(plan.state_soi),
-      District: getDistrictName(plan.state_soi, plan.district_soi),
-      Block: getBlockName(plan.district_soi, plan.tehsil_soi),
-      Village: plan.village_name || "-",
-      "Gram Panchayat": plan.gram_panchayat || "-",
-      Facilitator: plan.facilitator_name || "-",
-      Completed: plan.is_completed ? "True" : "False",
-      "DPR Submitted": plan.is_dpr_generated ? "True" : "False",
-      "DPR Reviewed": plan.is_dpr_reviewed ? "True" : "False",
-      "DPR Approved": plan.is_dpr_approved ? "True" : "False",
-    }));
+    const dataToExport = filteredPlans.map((plan, index) => {
+      const planId = plan.id || plan.plan_id;
+      const tracking = statusTrackingMap[planId] || {};
+      return {
+        "S. No": index + 1,
+        "Plan Name": plan.plan || "-",
+        State: getStateName(plan.state_soi),
+        District: getDistrictName(plan.state_soi, plan.district_soi),
+        Block: getBlockName(plan.district_soi, plan.tehsil_soi),
+        Village: plan.village_name || "-",
+        "Gram Panchayat": plan.gram_panchayat || "-",
+        Facilitator: plan.facilitator_name || "-",
+        Completed: plan.is_completed ? "True" : "False",
+        "DPR Submitted": tracking.isDprSubmitted ? "True" : "False",
+        "DPR Reviewed": plan.is_dpr_reviewed ? "True" : "False",
+        "DPR Approved": tracking.isDprApproved ? "True" : "False",
+      };
+    });
 
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
 
@@ -316,266 +392,658 @@ const AllPlans = () => {
     setExportAnchorEl(null);
   };
 
-  if (loading)
-    return (
-      <div className="flex justify-center p-6">
-        <CircularProgress />
-      </div>
-    );
+  const handleMenuClose = () => {
+    setAnchorEl(null);
+    setMenuPlan(null);
+  };
+
+  const COMPLETION_OPTIONS = [
+    { value: "completed", label: "Completed" },
+    { value: "in_progress", label: "In Progress" },
+  ];
+
+  const districtOptions = useMemo(() => {
+    const names = new Set();
+    plans.forEach((p) => {
+      const name = getDistrictName(p.state_soi, p.district_soi);
+      if (name && name !== "-") names.add(name);
+    });
+    return Array.from(names)
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({ value: name, label: name }));
+  }, [plans, districtsCache]);
+
+  const blockOptions = useMemo(() => {
+    const names = new Set();
+    plans.forEach((p) => {
+      const distName = getDistrictName(p.state_soi, p.district_soi);
+      if (selectedDistrict && distName !== selectedDistrict) return;
+      const name = getBlockName(p.district_soi, p.tehsil_soi);
+      if (name && name !== "-") names.add(name);
+    });
+    return Array.from(names)
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({ value: name, label: name }));
+  }, [plans, districtsCache, blocksCache, selectedDistrict]);
+
+  const facilitatorOptions = useMemo(() => {
+    const names = new Set();
+    plans.forEach((p) => {
+      if (p.facilitator_name) names.add(p.facilitator_name);
+    });
+    return Array.from(names)
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({ value: name, label: name }));
+  }, [plans]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+      selectedDistrict ||
+      selectedBlock ||
+      selectedFacilitator ||
+      selectedCompletion
+  );
+
+  const clearAllFilters = () => {
+    setSearchQuery("");
+    setSelectedDistrict("");
+    setSelectedBlock("");
+    setSelectedFacilitator("");
+    setSelectedCompletion("");
+    setPage(1);
+  };
+
+  const filteredPlansList = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return plans.filter((p) => {
+      const distName = getDistrictName(p.state_soi, p.district_soi);
+      const blockName = getBlockName(p.district_soi, p.tehsil_soi);
+
+      if (selectedDistrict && distName !== selectedDistrict) return false;
+      if (selectedBlock && blockName !== selectedBlock) return false;
+      if (selectedFacilitator && p.facilitator_name !== selectedFacilitator) {
+        return false;
+      }
+      if (selectedCompletion === "completed" && !p.is_completed) return false;
+      if (selectedCompletion === "in_progress" && p.is_completed) return false;
+
+      if (!q) return true;
+      const fields = [
+        p.plan,
+        p.village_name,
+        p.gram_panchayat,
+        p.facilitator_name,
+        distName,
+        blockName,
+      ];
+      return fields.some((f) => String(f || "").toLowerCase().includes(q));
+    });
+  }, [
+    plans,
+    searchQuery,
+    selectedDistrict,
+    selectedBlock,
+    selectedFacilitator,
+    selectedCompletion,
+    districtsCache,
+    blocksCache,
+  ]);
+
+  const enabledPlans = useMemo(
+    () => filteredPlansList.filter((p) => p.enabled !== false),
+    [filteredPlansList]
+  );
+
+  const disabledPlans = useMemo(
+    () => filteredPlansList.filter((p) => p.enabled === false),
+    [filteredPlansList]
+  );
+
+  const activeList = planTab === "enabled" ? enabledPlans : disabledPlans;
+  const totalPages = Math.max(1, Math.ceil(activeList.length / rowsPerPage));
+  const startIndex = (page - 1) * rowsPerPage;
+  const paginatedPlans = activeList.slice(startIndex, startIndex + rowsPerPage);
 
   return (
-    <div className="h-screen flex flex-col p-6 mt-16">
-      <div className="pt-2 bg-white rounded-xl mt-2 flex items-center px-6">
-        <Tooltip title="Back to Dashboard">
-          <IconButton onClick={() => navigate("/projects")}>
-            <ArrowLeftCircle className="w-7 h-7 text-blue-600 hover:text-purple-600 transition-colors" />
-          </IconButton>
-        </Tooltip>
+    <div className="min-h-screen bg-gray-50 pt-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        {/* Back Link */}
+        <button
+          type="button"
+          onClick={() => navigate("/projects")}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-emerald-700 transition-colors"
+        >
+          <ArrowLeft size={16} />
+          Back to Projects
+        </button>
 
-        {/* Centered Title */}
-        <h1 className="flex-1 text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-purple-600 text-center drop-shadow-md">
-          Plans for Project {projectName}
-        </h1>
-        <Tooltip title="Export Excel">
-          <button
-            onClick={(e) => setExportAnchorEl(e.currentTarget)}
-            className="ml-3 flex items-center gap-2 px-3 py-2
-                  border border-green-400 text-green-700
-                  bg-white
-                  rounded-lg shadow-sm
-                  hover:bg-green-50 hover:border-green-600
-                  transition"
-          >
-            <Download size={18} />
-            <span className="text-sm font-medium">Export</span>
-            <ChevronDown size={16} />
-          </button>
-        </Tooltip>
-      </div>
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
+              <FileText size={21} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
+                  Plans{projectName ? ` — ${projectName}` : ""}
+                </h1>
+                {!loading && (
+                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/80">
+                    {filteredPlansList.length}
+                    {hasActiveFilters ? ` of ${plans.length}` : " total"}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-gray-500 mt-0.5">
+                Browse, search, and manage enabled and disabled watershed plans for this project.
+              </p>
+            </div>
+          </div>
 
-      <div className="flex-1 overflow-y-auto mt-6">
-        <div className="rounded-2xl shadow-lg border border-gray-200 bg-white overflow-y-auto h-full">
-          {plans.length > 0 ? (
-            <table className="min-w-full text-sm text-left border-collapse">
-              <thead className="bg-gradient-to-r from-blue-100 to-purple-100 text-black top-0 z-10">
-                <tr>
-                  <th className="px-6 py-4">S. no.</th>
-                  <th className="px-6 py-4">Plan Name</th>
-                  <th className="px-6 py-4">State</th>
-                  <th className="px-6 py-4">District</th>
-                  <th className="px-6 py-4">Block</th>
-                  <th className="px-6 py-4">Village</th>
-                  <th className="px-6 py-4">Gram Panchayat</th>
-                  <th className="px-6 py-4">Facilitator</th>
-                  <th className="px-6 py-4">Enabled</th>
-                  <th className="px-6 py-4">Completed</th>
-                  <th className="px-6 py-4">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {plans.map((plan, i) => (
-                  <tr
-                    key={plan.id}
-                    className="hover:bg-gray-50 transition duration-200 text-gray-700"
-                  >
-                    <td className="px-6 py-4">{i + 1}</td>
-                    <td className="px-6 py-4 font-medium">
-                      {plan.plan || "-"}
-                    </td>
-                    <td className="px-6 py-4">
-                      {getStateName(plan.state_soi)}
-                    </td>
-                    <td className="px-6 py-4">
-                      {getDistrictName(plan.state_soi, plan.district_soi)}
-                    </td>
-                    <td className="px-6 py-4">
-                      {getBlockName(plan.district_soi, plan.tehsil_soi)}
-                    </td>
-                    <td className="px-6 py-4">{plan.village_name || "-"}</td>
-                    <td className="px-6 py-4">{plan.gram_panchayat || "-"}</td>
-                    <td className="px-6 py-4">
-                      {plan.facilitator_name || "-"}
-                    </td>
-                    <td className="px-6 py-4">{plan.enabled ? "Yes" : "No"}</td>
-                    <td className="px-6 py-4">
-                      {plan.is_completed ? "Yes" : "No"}
-                    </td>
-
-                    <td className="px-6 py-4 flex gap-2">
-                      {/* Edit - always visible */}
-                      <Tooltip title="Edit" arrow>
-                        <IconButton
-                          size="small"
-                          className="text-blue-500 hover:text-blue-700"
-                          onClick={() =>
-                            navigate(`/projects/${plan.project}/planCreation`, {
-                              state: {
-                                projectId: plan.project,
-                                planId: plan.id,
-                                projectName: projectName,
-                              },
-                            })
-                          }
-                        >
-                          <Pencil
-                            size={18}
-                            className="text-blue-500 hover:text-blue-700"
-                          />
-                        </IconButton>
-                      </Tooltip>
-
-                      {/* More actions menu */}
-                      <Tooltip title="More actions" arrow>
-                        <IconButton
-                          size="small"
-                          onClick={(e) => setAnchorEl(e.currentTarget)}
-                        >
-                          <MoreVertical size={18} />
-                        </IconButton>
-                      </Tooltip>
-
-                      <Menu
-                        anchorEl={anchorEl}
-                        open={open}
-                        onClose={handleMenuClose}
-                      >
-                        {/* Enable/Disable */}
-                        <MenuItem
-                          onClick={() => {
-                            togglePlanEnabled(plan);
-                            handleMenuClose();
-                          }}
-                        >
-                          <ListItemIcon>
-                            {plan.enabled ? (
-                              <CheckCircle
-                                size={18}
-                                className="text-yellow-500"
-                              />
-                            ) : (
-                              <Ban size={18} className="text-green-500" />
-                            )}
-                          </ListItemIcon>
-                          <ListItemText
-                            primary={
-                              plan.enabled ? "Disable Plan" : "Enable Plan"
-                            }
-                          />
-                        </MenuItem>
-
-                        {/* Delete */}
-                        <MenuItem
-                          onClick={() => {
-                            handleDeletePlan(plan);
-                            handleMenuClose();
-                          }}
-                        >
-                          <ListItemIcon>
-                            <Trash2 size={18} className="text-red-500" />
-                          </ListItemIcon>
-                          <ListItemText primary="Delete Plan" />
-                        </MenuItem>
-                      </Menu>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="p-4 text-gray-500 text-center">No plans available.</p>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={(e) => setExportAnchorEl(e.currentTarget)}
+              disabled={loading || plans.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200 shadow-sm hover:bg-emerald-50 disabled:opacity-50 transition-colors"
+            >
+              <Download size={15} />
+              <span>Export Excel</span>
+              <ChevronDown size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/projects/${projectId}/planCreation`, {
+                  state: {
+                    projectId,
+                    projectName,
+                  },
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-800 transition-colors"
+            >
+              <Plus size={16} />
+              <span>Add Plan</span>
+            </button>
+          </div>
         </div>
+
+        {/* Filters Card */}
+        <section className="bg-white rounded-2xl ring-1 ring-gray-200 shadow-sm p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="relative flex-1">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search by plan name, village, Gram Panchayat, district, block, or facilitator..."
+                className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-9 text-sm text-gray-900 placeholder:text-gray-400 shadow-sm transition-colors hover:border-gray-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setPage(1);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-gray-100 px-3.5 py-2.5 text-xs font-medium text-gray-700 hover:bg-gray-200 transition-colors shrink-0"
+              >
+                <X size={14} />
+                Clear Filters
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <SelectField
+              label="District"
+              icon={MapPin}
+              accent="emerald"
+              options={districtOptions}
+              value={selectedDistrict}
+              onChange={(val) => {
+                setSelectedDistrict(val);
+                setSelectedBlock("");
+                setPage(1);
+              }}
+              placeholder="All districts"
+              emptyOptionLabel="All Districts"
+              clearable
+            />
+
+            <SelectField
+              label="Block"
+              icon={Map}
+              accent="emerald"
+              options={blockOptions}
+              value={selectedBlock}
+              onChange={(val) => {
+                setSelectedBlock(val);
+                setPage(1);
+              }}
+              placeholder="All blocks"
+              emptyOptionLabel="All Blocks"
+              clearable
+            />
+
+            <SelectField
+              label="Facilitator"
+              icon={User}
+              accent="emerald"
+              options={facilitatorOptions}
+              value={selectedFacilitator}
+              onChange={(val) => {
+                setSelectedFacilitator(val);
+                setPage(1);
+              }}
+              placeholder="All facilitators"
+              emptyOptionLabel="All Facilitators"
+              clearable
+            />
+
+            <SelectField
+              label="Completion"
+              icon={CheckCircle2}
+              accent="emerald"
+              options={COMPLETION_OPTIONS}
+              value={selectedCompletion}
+              onChange={(val) => {
+                setSelectedCompletion(val);
+                setPage(1);
+              }}
+              placeholder="All statuses"
+              emptyOptionLabel="All Statuses"
+              searchable={false}
+              clearable
+            />
+          </div>
+        </section>
+
+        {/* Plans Table Card */}
+        <section className="bg-white rounded-2xl ring-1 ring-gray-200 shadow-sm overflow-hidden">
+          {/* Tabs Bar */}
+          <div className="flex items-center justify-between gap-4 px-5 pt-4 border-b border-gray-200">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlanTab("enabled");
+                  setPage(1);
+                }}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                  planTab === "enabled"
+                    ? "border-emerald-600 text-emerald-800"
+                    : "border-transparent text-gray-500 hover:text-gray-800"
+                }`}
+              >
+                Enabled Plans
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    planTab === "enabled"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {enabledPlans.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPlanTab("disabled");
+                  setPage(1);
+                }}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                  planTab === "disabled"
+                    ? "border-emerald-600 text-emerald-800"
+                    : "border-transparent text-gray-500 hover:text-gray-800"
+                }`}
+              >
+                Disabled Plans
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    planTab === "disabled"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {disabledPlans.length}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="divide-y divide-gray-100">
+              {Array.from({ length: 7 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-4 px-6 py-4 animate-pulse"
+                >
+                  <div className="h-4 w-6 rounded bg-gray-200" />
+                  <div className="h-4 w-48 rounded bg-gray-200 flex-1 max-w-xs" />
+                  <div className="h-4 w-24 rounded bg-gray-200" />
+                  <div className="hidden md:block h-4 w-24 rounded bg-gray-200" />
+                  <div className="hidden lg:block h-4 w-28 rounded bg-gray-200" />
+                  <div className="h-6 w-16 rounded-full bg-gray-200" />
+                  <div className="h-8 w-20 rounded-lg bg-gray-200 ml-auto" />
+                </div>
+              ))}
+            </div>
+          ) : activeList.length === 0 ? (
+            <div className="px-6 py-16 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-gray-400 mb-3">
+                <FileText size={22} />
+              </div>
+              <p className="text-sm font-medium text-gray-900">
+                No {planTab === "enabled" ? "enabled" : "disabled"} plans found
+              </p>
+              <p className="text-xs text-gray-500 mt-1">
+                {hasActiveFilters
+                  ? "Try adjusting or clearing your active filters."
+                  : "Plans in this status will appear here."}
+              </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-medium text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50 transition-colors"
+                >
+                  Clear all filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm text-left border-collapse">
+                  <thead className="bg-gray-50/90 border-b border-gray-200 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    <tr>
+                      <th className="px-5 py-3.5 w-14">#</th>
+                      <th className="px-5 py-3.5">Plan Name</th>
+                      <th className="px-5 py-3.5">State</th>
+                      <th className="px-5 py-3.5">District</th>
+                      <th className="px-5 py-3.5">Block</th>
+                      <th className="px-5 py-3.5">Village</th>
+                      <th className="px-5 py-3.5">Gram Panchayat</th>
+                      <th className="px-5 py-3.5">Facilitator</th>
+                      <th className="px-5 py-3.5">Status</th>
+                      <th className="px-5 py-3.5">Completed</th>
+                      <th className="px-5 py-3.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {paginatedPlans.map((plan, i) => {
+                      const serial = startIndex + i + 1;
+                      return (
+                        <tr
+                          key={plan.id}
+                          className="hover:bg-emerald-50/40 transition-colors"
+                        >
+                          <td className="px-5 py-3.5 text-xs font-medium text-gray-400 tabular-nums">
+                            {serial}
+                          </td>
+                          <td className="px-5 py-3.5 font-medium text-gray-900">
+                            {plan.plan || "—"}
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-700">
+                            {getStateName(plan.state_soi)}
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-700">
+                            {getDistrictName(plan.state_soi, plan.district_soi)}
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-700">
+                            {getBlockName(plan.district_soi, plan.tehsil_soi)}
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-700">
+                            {plan.village_name || "—"}
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-700">
+                            {plan.gram_panchayat || "—"}
+                          </td>
+                          <td className="px-5 py-3.5 text-gray-700">
+                            {plan.facilitator_name || "—"}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${
+                                plan.enabled !== false
+                                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80"
+                                  : "bg-gray-100 text-gray-600 ring-gray-200"
+                              }`}
+                            >
+                              {plan.enabled !== false ? "Enabled" : "Disabled"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${
+                                plan.is_completed
+                                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80"
+                                  : "bg-amber-50 text-amber-700 ring-amber-200/80"
+                              }`}
+                            >
+                              {plan.is_completed ? "Yes" : "No"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center justify-end gap-1">
+                              <Tooltip title="Edit Plan" arrow>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    navigate(`/projects/${plan.project}/planCreation`, {
+                                      state: {
+                                        projectId: plan.project,
+                                        planId: plan.id,
+                                        projectName: projectName,
+                                      },
+                                    })
+                                  }
+                                  className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors"
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                              </Tooltip>
+
+                              <Tooltip title="More actions" arrow>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    setAnchorEl(e.currentTarget);
+                                    setMenuPlan(plan);
+                                  }}
+                                  className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors"
+                                >
+                                  <MoreVertical size={16} />
+                                </button>
+                              </Tooltip>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination Footer */}
+              <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-t border-gray-200 bg-gray-50/50">
+                <p className="text-xs text-gray-500">
+                  Showing{" "}
+                  <span className="font-semibold text-gray-800">
+                    {startIndex + 1}
+                  </span>
+                  –
+                  <span className="font-semibold text-gray-800">
+                    {Math.min(startIndex + rowsPerPage, activeList.length)}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-semibold text-gray-800">
+                    {activeList.length}
+                  </span>{" "}
+                  plans
+                </p>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={page === 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-xs font-medium text-gray-600 px-1">
+                    Page {page} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-700 text-xs font-medium text-white hover:bg-emerald-800 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors shadow-sm"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
       </div>
+
+      {/* Row Actions Menu */}
+      <Menu anchorEl={anchorEl} open={open} onClose={handleMenuClose}>
+        {menuPlan && (
+          <MenuItem
+            onClick={() => {
+              togglePlanEnabled(menuPlan);
+              handleMenuClose();
+            }}
+          >
+            <ListItemIcon>
+              {menuPlan.enabled ? (
+                <Ban size={16} className="text-amber-600" />
+              ) : (
+                <CheckCircle size={16} className="text-emerald-600" />
+              )}
+            </ListItemIcon>
+            <ListItemText
+              primary={menuPlan.enabled ? "Disable Plan" : "Enable Plan"}
+            />
+          </MenuItem>
+        )}
+        {menuPlan && (
+          <MenuItem
+            onClick={() => {
+              handleDeletePlan(menuPlan);
+              handleMenuClose();
+            }}
+          >
+            <ListItemIcon>
+              <Trash2 size={16} className="text-red-500" />
+            </ListItemIcon>
+            <ListItemText primary="Delete Plan" />
+          </MenuItem>
+        )}
+      </Menu>
+
+      {/* Export Plans Popover */}
       <Popover
         open={Boolean(exportAnchorEl)}
         anchorEl={exportAnchorEl}
         onClose={() => setExportAnchorEl(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
+        PaperProps={{ sx: { borderRadius: 3, mt: 0.75 } }}
       >
-        <Box sx={{ p: 2, width: 300 }}>
-          <p className="text-xs text-gray-500 mb-2">Export for</p>
+        <div className="p-4 w-72 space-y-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+              Export For
+            </p>
+            <label
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors ${
+                exportScope === "project"
+                  ? "bg-emerald-50 text-emerald-900 font-medium"
+                  : "text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              <input
+                type="radio"
+                checked={exportScope === "project"}
+                onChange={() => setExportScope("project")}
+                className="accent-emerald-600"
+              />
+              <span className="truncate">
+                This project{" "}
+                <span className="text-gray-500">({projectName})</span>
+              </span>
+            </label>
+          </div>
 
-          <label className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer ${exportScope === "project" ? "bg-purple-50" : ""}`}>
-            <input
-              type="radio"
-              checked={exportScope === "project"}
-              onChange={() => setExportScope("project")}
-            />
-            <span>
-              This project only{" "}
-              <span className="text-gray-500">({projectName})</span>
-            </span>
-          </label>
+          <div className="border-t border-gray-100 pt-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+              Plans to Include
+            </p>
+            <div className="space-y-1">
+              {[
+                { value: "all", label: "All plans" },
+                { value: "completed", label: "Completed plans only" },
+                { value: "dpr_submitted", label: "DPR submitted plans" },
+                { value: "dpr_approved", label: "DPR approved plans" },
+              ].map((opt) => (
+                <label
+                  key={opt.value}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors ${
+                    exportStatus === opt.value
+                      ? "bg-emerald-50 text-emerald-900 font-medium"
+                      : "text-gray-700 hover:bg-gray-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    checked={exportStatus === opt.value}
+                    onChange={() => setExportStatus(opt.value)}
+                    className="accent-emerald-600"
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
 
-          {/* <label className={`flex items-center gap-2 px-3 py-2 rounded-lg ${exportScope === "organization" ? "bg-purple-50" : ""} ${plans[0]?.organization_name ? "cursor-pointer" : "opacity-50"}`}>
-      <input
-        type="radio"
-        disabled={!plans[0]?.organization_name}
-        checked={exportScope === "organization"}
-        onChange={() => setExportScope("organization")}
-      />
-      <span>
-        Entire organization{" "}
-        <span className="text-gray-500">({plans[0]?.organization_name})</span>
-      </span>
-    </label> */}
-
-          <hr className="my-3" />
-
-          <p className="text-xs text-gray-500 mb-2">Plans to include</p>
-
-          <label className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer ${exportStatus === "all" ? "bg-purple-50" : ""}`}>
-            <input
-              type="radio"
-              checked={exportStatus === "all"}
-              onChange={() => setExportStatus("all")}
-            />
-            <span>All plans</span>
-          </label>
-
-          <label className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer ${exportStatus === "completed" ? "bg-purple-50" : ""}`}>
-            <input
-              type="radio"
-              checked={exportStatus === "completed"}
-              onChange={() => setExportStatus("completed")}
-            />
-            <span>Completed plans only</span>
-          </label>
-
-
-          <label className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer ${exportStatus === "dpr_submitted" ? "bg-purple-50" : ""}`}>
-            <input
-              type="radio"
-              checked={exportStatus === "dpr_submitted"}
-              onChange={() => setExportStatus("dpr_submitted")}
-            />
-            <span>DPR submitted plans</span>
-          </label>
-
-          <label className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer ${exportStatus === "dpr_approved" ? "bg-purple-50" : ""}`}>
-            <input
-              type="radio"
-              checked={exportStatus === "dpr_approved"}
-              onChange={() => setExportStatus("dpr_approved")}
-            />
-            <span>DPR approved plans</span>
-          </label>
-
-          <Button
-            fullWidth
-            variant="contained"
-            startIcon={<Download size={18} />}
+          <button
+            type="button"
             onClick={handleExportPlans}
-            sx={{
-              mt: 2,
-              backgroundColor: "#9333ea",
-              "&:hover": { backgroundColor: "#7e22ce" },
-            }}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 transition-colors shadow-sm"
           >
-            Download
-          </Button>
-        </Box>
+            <Download size={15} />
+            Download Excel
+          </button>
+        </div>
       </Popover>
     </div>
   );
