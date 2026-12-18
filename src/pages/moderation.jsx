@@ -62,7 +62,15 @@ const getHeaders = () => ({
   Authorization: `Bearer ${getToken()}`,
 });
 
-const DPR_DUMP_SECTIONS = ["B", "C", "D", "E", "F", "G"];
+const DPR_DUMP_SECTIONS = [
+  { key: "B", label: "Section B (Village Brief)" },
+  { key: "C", label: "Section C (Settlements, Crops & Livestock)" },
+  { key: "D", label: "Section D (Wells & Waterbodies)" },
+  { key: "E", label: "Section E (Maintenance)" },
+  { key: "F", label: "Section F (NRM Works)" },
+  { key: "G", label: "Section G (Livelihood & Agrohorticulture)" },
+];
+const ALL_DPR_DUMP_SECTION_KEYS = DPR_DUMP_SECTIONS.map((s) => s.key);
 
 const selectStyles = {
   control: (base, state) => ({
@@ -146,7 +154,9 @@ const SelectionPage = ({
   const [selectedPlan, setSelectedPlan] = useState(initialPlan);
   const [selectedForm, setSelectedForm] = useState(initialForm);
   const [exportOpen, setExportOpen] = useState(false);
-  const [selectedSections, setSelectedSections] = useState(DPR_DUMP_SECTIONS);
+  const [selectedSections, setSelectedSections] = useState(
+    ALL_DPR_DUMP_SECTION_KEYS
+  );
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportError, setExportError] = useState("");
   const exportPopoverRef = useRef(null);
@@ -187,14 +197,18 @@ const SelectionPage = ({
       if (prev.includes(section)) {
         return prev.filter((s) => s !== section);
       }
-      return DPR_DUMP_SECTIONS.filter((s) => s === section || prev.includes(s));
+      return ALL_DPR_DUMP_SECTION_KEYS.filter(
+        (s) => s === section || prev.includes(s)
+      );
     });
   };
 
   const toggleAllDumpSections = () => {
     setExportError("");
     setSelectedSections((prev) =>
-      prev.length === DPR_DUMP_SECTIONS.length ? [] : [...DPR_DUMP_SECTIONS]
+      prev.length === ALL_DPR_DUMP_SECTION_KEYS.length
+        ? []
+        : [...ALL_DPR_DUMP_SECTION_KEYS]
     );
   };
 
@@ -229,12 +243,15 @@ const SelectionPage = ({
 
       if (!response.ok) {
         let errorMessage = "";
-        try {
-          const errData = await response.json();
-          errorMessage =
-            errData.detail || errData.error || errData.message || "";
-        } catch {
-          // Non-JSON error body
+        const contentType = response.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+          try {
+            const errData = await response.json();
+            errorMessage =
+              errData.detail || errData.error || errData.message || "";
+          } catch {
+            // Non-JSON error body
+          }
         }
 
         if (!errorMessage) {
@@ -243,7 +260,9 @@ const SelectionPage = ({
           } else if (response.status === 403) {
             errorMessage = "You do not have access to export this organization.";
           } else if (response.status === 404) {
-            errorMessage = "Organization not found.";
+            errorMessage = contentType.includes("text/html")
+              ? "Export endpoint not found on the server (404)."
+              : "Organization not found.";
           } else {
             errorMessage = `Export failed (${response.status}).`;
           }
@@ -839,7 +858,7 @@ setPlans(workedPlans);
                 title={
                   isSuperAdmin && !effectiveOrgId
                     ? "Select an organization first"
-                    : "Export organization DPR dump as CSV"
+                    : "Export organization plan data as CSV"
                 }
                 onClick={() => {
                   setExportError("");
@@ -848,7 +867,7 @@ setPlans(workedPlans);
                 className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100 hover:border-emerald-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Download size={15} />
-                <span>Export DPR Dump</span>
+                <span>Plan Data</span>
                 <ChevronDown
                   size={15}
                   className={`transition-transform ${exportOpen ? "rotate-180" : ""}`}
@@ -856,10 +875,10 @@ setPlans(workedPlans);
               </button>
 
               {exportOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded-2xl bg-white border border-gray-200 shadow-xl p-4 z-50 space-y-3">
+                <div className="absolute right-0 mt-2 w-[340px] rounded-2xl bg-white border border-gray-200 shadow-xl p-4 z-50 space-y-3">
                   <div className="pb-2.5 border-b border-gray-100">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-                      Export DPR Dump (CSV)
+                      Export Plan Data (CSV)
                     </p>
                     <p className="text-sm font-semibold text-gray-900 mt-0.5 truncate">
                       Org: {effectiveOrgName || "—"}
@@ -870,25 +889,26 @@ setPlans(workedPlans);
                     <p className="text-xs font-semibold text-gray-700 mb-2">
                       Sections to include
                     </p>
-                    <label className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-gray-800 bg-emerald-50/70 hover:bg-emerald-50 cursor-pointer mb-2">
+                    <label className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-gray-800 bg-emerald-50/70 hover:bg-emerald-50 cursor-pointer mb-1.5">
                       <input
                         type="checkbox"
                         checked={
-                          selectedSections.length === DPR_DUMP_SECTIONS.length
+                          selectedSections.length ===
+                          ALL_DPR_DUMP_SECTION_KEYS.length
                         }
                         onChange={toggleAllDumpSections}
-                        className="h-4 w-4 rounded accent-emerald-700"
+                        className="h-4 w-4 rounded accent-emerald-700 shrink-0"
                       />
                       <span>Select All (B – G)</span>
                     </label>
 
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="space-y-1">
                       {DPR_DUMP_SECTIONS.map((sec) => {
-                        const checked = selectedSections.includes(sec);
+                        const checked = selectedSections.includes(sec.key);
                         return (
                           <label
-                            key={sec}
-                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm cursor-pointer transition-colors ${
+                            key={sec.key}
+                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm cursor-pointer transition-colors ${
                               checked
                                 ? "bg-emerald-50/60 text-emerald-900 font-medium"
                                 : "text-gray-600 hover:bg-gray-50"
@@ -897,17 +917,17 @@ setPlans(workedPlans);
                             <input
                               type="checkbox"
                               checked={checked}
-                              onChange={() => toggleDumpSection(sec)}
-                              className="h-4 w-4 rounded accent-emerald-700"
+                              onChange={() => toggleDumpSection(sec.key)}
+                              className="h-4 w-4 rounded accent-emerald-700 shrink-0"
                             />
-                            <span>Section {sec}</span>
+                            <span className="leading-snug">{sec.label}</span>
                           </label>
                         );
                       })}
                     </div>
 
                     <p className="text-[11px] text-gray-400 mt-2">
-                      Section A (team details) is not included.
+                      Section A (Team Details) is not included.
                     </p>
                   </div>
 
