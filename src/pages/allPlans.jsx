@@ -270,8 +270,10 @@ const AllPlans = () => {
       Village: plan.village_name || "-",
       "Gram Panchayat": plan.gram_panchayat || "-",
       Facilitator: plan.facilitator_name || "-",
-      Enabled: plan.enabled ? "Yes" : "No",
-      Completed: plan.is_completed ? "Yes" : "No",
+      Completed: plan.is_completed ? "True" : "False",
+      "DPR Submitted": plan.is_dpr_generated ? "True" : "False",
+      "DPR Reviewed": plan.is_dpr_reviewed ? "True" : "False",
+      "DPR Approved": plan.is_dpr_approved ? "True" : "False",
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(dataToExport);
