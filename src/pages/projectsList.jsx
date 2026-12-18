@@ -434,15 +434,63 @@ const ProjectsList = ({ currentUser }) => {
     saveAs(blob, "Projects_List.xlsx");
   };
 
+  const fetchStatusTrackingMap = async (plansList, token) => {
+    const baseUrl = (process.env.REACT_APP_BASEURL || "").replace(/\/+$/, "");
+    const statusMap = {};
+    const batchSize = 10;
+
+    for (let i = 0; i < plansList.length; i += batchSize) {
+      const batch = plansList.slice(i, i + batchSize);
+      await Promise.all(
+        batch.map(async (plan) => {
+          const planId = plan.id || plan.plan_id;
+          if (!planId) return;
+          try {
+            const res = await fetch(
+              `${baseUrl}/api/v1/dpr_data/status-tracking-by-plan/?plan_id=${planId}`,
+              {
+                headers: { Authorization: `Bearer ${token}` },
+              }
+            );
+            if (!res.ok) return;
+            const trackingData = await res.json();
+            const row = trackingData?.results?.[0] || trackingData?.data?.[0];
+            const totals = row?.totals || {};
+
+            const submittedDemands = totals?.SUBMITTED?.demands ?? 0;
+            const submittedResources = totals?.SUBMITTED?.resources ?? 0;
+            const approvedDemands = totals?.APPROVED?.demands ?? 0;
+            const approvedResources = totals?.APPROVED?.resources ?? 0;
+
+            statusMap[planId] = {
+              isDprSubmitted:
+                submittedDemands > 0 ||
+                submittedResources > 0 ||
+                approvedDemands > 0 ||
+                approvedResources > 0,
+              isDprApproved: approvedDemands > 0 || approvedResources > 0,
+              totals,
+            };
+          } catch (err) {
+            console.error(`Status tracking fetch failed for plan ${planId}:`, err);
+          }
+        })
+      );
+    }
+
+    return statusMap;
+  };
+
   const handleExportPlans = async () => {
     setExportAnchorEl(null);
 
     try {
       const token = sessionStorage.getItem("accessToken");
+      const baseUrl = (process.env.REACT_APP_BASEURL || "").replace(/\/+$/, "");
       const url =
         exportScope === "project"
-          ? `${process.env.REACT_APP_BASEURL}/api/v1/projects/${selectedProjectForPlans}/watershed/plans/`
-          : `${process.env.REACT_APP_BASEURL}/api/v1/organizations/${selectedProjectObj?.organization}/watershed/plans/`;
+          ? `${baseUrl}/api/v1/projects/${selectedProjectForPlans}/watershed/plans/`
+          : `${baseUrl}/api/v1/organizations/${selectedProjectObj?.organization}/watershed/plans/`;
 
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
@@ -453,11 +501,22 @@ const ProjectsList = ({ currentUser }) => {
       }
 
       const data = await response.json();
+      const candidatePlans =
+        exportStatus === "completed"
+          ? data.filter((plan) => plan.is_completed)
+          : data;
 
-      const plansToExport = data.filter((plan) => {
+      const statusTrackingMap = await fetchStatusTrackingMap(
+        candidatePlans,
+        token
+      );
+
+      const plansToExport = candidatePlans.filter((plan) => {
+        const planId = plan.id || plan.plan_id;
+        const tracking = statusTrackingMap[planId] || {};
         if (exportStatus === "completed") return plan.is_completed;
-        if (exportStatus === "dpr_submitted") return plan.is_dpr_generated;
-        if (exportStatus === "dpr_approved") return plan.is_dpr_approved;
+        if (exportStatus === "dpr_submitted") return tracking.isDprSubmitted;
+        if (exportStatus === "dpr_approved") return tracking.isDprApproved;
         return true;
       });
 
@@ -472,19 +531,34 @@ const ProjectsList = ({ currentUser }) => {
         return;
       }
 
-      const rows = plansToExport.map((plan, index) => ({
-        "S. No": index + 1,
-        "Plan Name": plan.plan || "-",
-        Facilitator: plan.facilitator_name || "-",
-        State: getStateName(plan.state_soi),
-        District: getDistrictName(plan.state_soi, plan.district_soi),
-        Tehsil: getBlockName(plan.district_soi, plan.tehsil_soi),
-        Village: plan.village_name || "-",
-        "Gram Panchayat": plan.gram_panchayat || "-",
-        "Created By": plan.created_by_name || "-",
-      }));
+      const rows = plansToExport.map((plan, index) => {
+        const planId = plan.id || plan.plan_id;
+        const tracking = statusTrackingMap[planId] || {};
+        return {
+          "S. No": index + 1,
+          "Plan Name": plan.plan || "-",
+          Facilitator: plan.facilitator_name || "-",
+          State: getStateName(plan.state_soi),
+          District: getDistrictName(plan.state_soi, plan.district_soi),
+          Tehsil: getBlockName(plan.district_soi, plan.tehsil_soi),
+          Village: plan.village_name || "-",
+          "Gram Panchayat": plan.gram_panchayat || "-",
+          "Created By": plan.created_by_name || "-",
+          Completed: plan.is_completed ? "True" : "False",
+          "DPR Submitted": tracking.isDprSubmitted ? "True" : "False",
+          "DPR Reviewed": plan.is_dpr_reviewed ? "True" : "False",
+          "DPR Approved": tracking.isDprApproved ? "True" : "False",
+        };
+      });
 
       const worksheet = XLSX.utils.json_to_sheet(rows);
+      const colWidths = Object.keys(rows[0] || {}).map((key) => ({
+        wch: Math.max(
+          key.length,
+          ...rows.map((row) => (row[key] ? row[key].toString().length : 10))
+        ) + 2,
+      }));
+      worksheet["!cols"] = colWidths;
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, "Plans");
 

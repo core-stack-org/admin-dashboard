@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { Pencil,Edit, } from "lucide-react";
+import { Pencil, Download, Search, X, MapPin } from "lucide-react";
 import {
   getPlans,
   getStates,
@@ -334,42 +334,62 @@ const PlansPage = () => {
   );
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      <div className="flex justify-between items-center mb-6 mt-12">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Organization Plans (DPR Completed &
-            Reviewed)
-          </h1>
-        </div>
+    <div className="min-h-screen bg-[#f8faf9] pt-20 pb-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d352c] via-[#144a3d] to-[#0a2620] px-7 py-6 text-white shadow-sm">
+          <div className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
+          <div className="relative z-10">
+            <p className="text-xs font-medium uppercase tracking-wider text-emerald-200/80 mb-1.5">
+              Yuktdhara Integration
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+              Organization Plans (DPR Completed &amp; Reviewed)
+            </h1>
+            <p className="text-sm text-emerald-100/80 mt-1">
+              Map Gram Panchayats to reviewed plans and export Yuktdhara data packages
+            </p>
+          </div>
+        </section>
 
-        <div className="flex items-center gap-4">
+        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[240px] max-w-md">
+            <Search
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+            />
+            <input
+              type="text"
+              placeholder="Search plans..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-gray-50/50 pl-10 pr-4 py-2 text-sm text-gray-800 placeholder:text-gray-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
+            />
+          </div>
+
           <div className="relative inline-block">
             <button
+              type="button"
               onClick={handleExportDropdown}
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg shadow"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors"
             >
-              Export Yuktdhara Data
+              <Download size={15} />
+              <span>Export Yuktdhara Data</span>
             </button>
 
             {showExportDropdown && (
               <div
-                className="absolute top-14 right-0 w-64 bg-white border border-gray-200 rounded-xl shadow-2xl z-[99999] max-h-72 overflow-y-auto"
-                style={{
-                  position: "absolute",
-                  zIndex: 99999,
-                }}
+                className="absolute top-12 right-0 w-64 bg-white border border-gray-200 rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto"
               >
                 {gpExportOptions?.length ? (
                   gpExportOptions.map((gp) => (
                     <button
                       key={gp.gp}
+                      type="button"
                       onClick={() => {
                         handleExport(gp);
-
                         setShowExportDropdown(false);
                       }}
-                      className="w-full text-left px-4 py-3 hover:bg-gray-100 border-b last:border-b-0"
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-900 border-b border-gray-100 last:border-b-0 transition-colors"
                     >
                       {gp.gp__gram_panchayat_name}
                     </button>
@@ -382,169 +402,163 @@ const PlansPage = () => {
               </div>
             )}
           </div>
-
-          <input
-            type="text"
-            placeholder="Search plans..."
-            value={searchTerm}
-            onChange={(e) =>
-              setSearchTerm(e.target.value)
-            }
-            className="border border-gray-300 rounded-lg px-4 py-2 w-72 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
         </div>
-      </div>
 
-  {loading ? (
-  <div className="fixed inset-0 flex items-center justify-center bg-white z-50">
-    <div className="flex flex-col items-center gap-4">
-      <div className="w-14 h-14 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin"></div>
-      <p className="text-gray-600 font-medium">
-        Loading plans...
-      </p>
-    </div>
-  </div>
-) : (
-        <div className="bg-white rounded-2xl shadow border border-gray-200 overflow-visible">
-          <div className="overflow-x-auto">
-            <table className="min-w-full">
-              <thead className="bg-gray-100 border-b">
-                <tr>
-                  <th className="px-5 py-4 text-left">
-                    Plan Name
-                  </th>
-
-                  <th className="px-5 py-4 text-left">
-                    Project
-                  </th>
-
-                  <th className="px-5 py-4 text-left">
-                    Facilitator
-                  </th>
-
-                  <th className="px-5 py-4 text-left">
-                    State
-                  </th>
-
-                  <th className="px-5 py-4 text-left">
-                    District
-                  </th>
-
-                  <th className="px-5 py-4 text-left">
-                    Tehsil
-                  </th>
-
-                  <th className="px-5 py-4 text-left">
-                    GP
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody>
-              {filteredPlans.map((plan) => {
-                const isGPMapped =
-                  plan.gp &&
-                  plan.gp !== "-";
-
-                return (
-                  <tr
-                    key={plan.id}
-                    className="border-b hover:bg-blue-50"
-                  >
-                    <td className="px-5 py-4">
-                      {plan.plan || "-"}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      {plan.project_name || "-"}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      {plan.facilitator_name || "-"}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      {statesMap[plan.state_soi] || "-"}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      {districtsMap[plan.district_soi] || "-"}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      {blocksMap[plan.tehsil_soi] || "-"}
-                    </td>
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3">
-                        <span>
-                          {gpMap[plan.gp] || "-"}
-                        </span>
-
-                        <button
-                          onClick={() => handleMapGPClick(plan)}
-                          className="w-9 h-9 rounded hover:bg-teal-500 flex items-center justify-center text-white transition"
-                        >
-                          <Edit className="h-5 w-5  " color='#196770'/>
-                        </button>
-                      </div>
-                    </td>
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm py-20 flex flex-col items-center justify-center gap-3">
+            <div className="w-10 h-10 border-4 border-emerald-200 border-t-emerald-700 rounded-full animate-spin" />
+            <p className="text-sm font-medium text-gray-500">Loading plans...</p>
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-100">
+                <thead className="bg-gray-50/80 border-b border-gray-200/80">
+                  <tr>
+                    <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      Plan Name
+                    </th>
+                    <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      Project
+                    </th>
+                    <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      Facilitator
+                    </th>
+                    <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      State
+                    </th>
+                    <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      District
+                    </th>
+                    <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      Tehsil
+                    </th>
+                    <th className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                      Gram Panchayat
+                    </th>
                   </tr>
-                );
-              })}
-            </tbody>
-            </table>
-            <div className="flex justify-center items-center gap-4 p-4">
-              <button
-                disabled={currentPage === 1}
-                onClick={() =>
-                  setCurrentPage((prev) => prev - 1)
-                }
-                className={`px-4 py-2 rounded-lg transition ${
-                  currentPage === 1
-                    ? "bg-gray-300 cursor-not-allowed"
-                    : "bg-blue-500 hover:bg-blue-600 text-white"
-                }`}
-              >
-                Previous
-              </button>
+                </thead>
 
-              <span className="text-sm font-semibold text-gray-700">
-                Page {currentPage} of {totalPages}
+                <tbody className="divide-y divide-gray-100 bg-white">
+                  {filteredPlans.map((plan) => {
+                    const isGPMapped = plan.gp && plan.gp !== "-";
+                    const gpName = gpMap[plan.gp];
+
+                    return (
+                      <tr
+                        key={plan.id}
+                        className="hover:bg-emerald-50/40 transition-colors"
+                      >
+                        <td className="px-5 py-3.5 text-sm font-medium text-gray-900">
+                          {plan.plan || "—"}
+                        </td>
+                        <td className="px-5 py-3.5 text-sm text-gray-700">
+                          {plan.project_name || "—"}
+                        </td>
+                        <td className="px-5 py-3.5 text-sm text-gray-700">
+                          {plan.facilitator_name || "—"}
+                        </td>
+                        <td className="px-5 py-3.5 text-sm text-gray-700">
+                          {statesMap[plan.state_soi] || "—"}
+                        </td>
+                        <td className="px-5 py-3.5 text-sm text-gray-700">
+                          {districtsMap[plan.district_soi] || "—"}
+                        </td>
+                        <td className="px-5 py-3.5 text-sm text-gray-700">
+                          {blocksMap[plan.tehsil_soi] || "—"}
+                        </td>
+                        <td className="px-5 py-3.5 text-sm">
+                          <div className="flex items-center justify-between gap-3">
+                            {isGPMapped && gpName ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                                <MapPin size={12} />
+                                {gpName}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleMapGPClick(plan)}
+                              title="Map Gram Panchayat"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 hover:border-emerald-300 transition-colors shrink-0"
+                            >
+                              <Pencil size={13} />
+                              <span>Edit</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {!filteredPlans.length && (
+              <div className="text-center py-12 text-sm text-gray-500">
+                No plans found
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-t border-gray-100 bg-gray-50/50">
+              <span className="text-xs font-medium text-gray-500">
+                Page <span className="font-semibold text-gray-800">{currentPage}</span> of{" "}
+                <span className="font-semibold text-gray-800">{totalPages}</span>
               </span>
 
-              <button
-                disabled={currentPage === totalPages}
-                onClick={() =>
-                  setCurrentPage((prev) => prev + 1)
-                }
-                className={`px-4 py-2 rounded-lg transition ${
-                  currentPage === totalPages
-                    ? "bg-gray-300 cursor-not-allowed"
-                    : "bg-purple-500 hover:bg-purple-600 text-white"
-                }`}
-              >
-                Next
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((prev) => prev - 1)}
+                  className="px-3.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Previous
+                </button>
+
+                <button
+                  type="button"
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((prev) => prev + 1)}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-xs font-medium text-white hover:bg-emerald-800 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors shadow-sm"
+                >
+                  Next
+                </button>
+              </div>
             </div>
           </div>
-          {showGPModal && (
-            <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-              <div className="bg-white rounded-xl p-6 w-full max-w-md">
-                <h2 className="text-xl font-semibold mb-4">
-                  Map Gram Panchayat
-                </h2>
+        )}
+      </div>
 
+      {showGPModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h2 className="text-base font-semibold text-gray-900">
+                Map Gram Panchayat
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowGPModal(false)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+                  Gram Panchayat
+                </label>
                 <select
                   value={selectedGP}
-                  onChange={(e) =>
-                    setSelectedGP(e.target.value)
-                  }
-                  className="w-full border rounded-lg p-3 mb-4"
+                  onChange={(e) => setSelectedGP(e.target.value)}
+                  className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
                 >
-                  <option value="">
-                    Select Gram Panchayat
-                  </option>
-
+                  <option value="">Select Gram Panchayat</option>
                   {gpOptions.map((gp) => (
                     <option
                       key={gp.gram_panchayat_code}
@@ -554,44 +568,58 @@ const PlansPage = () => {
                     </option>
                   ))}
                 </select>
+              </div>
 
-                <div className="flex justify-end gap-3">
-                  <button
-                    onClick={() => setShowGPModal(false)}
-                    className="px-4 py-2 border rounded-lg"
-                  >
-                    Cancel
-                  </button>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGPModal(false)}
+                  className="px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
 
-                  <button
-                    onClick={handleSaveGP}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-lg"
-                  >
-                    Save
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={!selectedGP}
+                  onClick={handleSaveGP}
+                  className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-sm font-medium text-white disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors shadow-sm"
+                >
+                  Save
+                </button>
               </div>
             </div>
-          )}
-          <ToastContainer position="top-right" />
-          {showExportModal && (
-            <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-              <div className="bg-white rounded-xl p-6 w-full max-w-md">
-                <h2 className="text-xl font-semibold mb-4">
-                  Export Yuktdhara Data
-                </h2>
+          </div>
+        </div>
+      )}
 
+      {showExportModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h2 className="text-base font-semibold text-gray-900">
+                Export Yuktdhara Data
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
+                  District
+                </label>
                 <select
                   value={selectedDistrict}
-                  onChange={(e) =>
-                    handleDistrictChange(e.target.value)
-                  }
-                  className="w-full border rounded-lg p-3 mb-4"
+                  onChange={(e) => handleDistrictChange(e.target.value)}
+                  className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
                 >
-                  <option value="">
-                    Select District
-                  </option>
-
+                  <option value="">Select District</option>
                   {districtOptions.map((district) => (
                     <option
                       key={district.district_soi}
@@ -601,19 +629,19 @@ const PlansPage = () => {
                     </option>
                   ))}
                 </select>
+              </div>
 
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
+                  Tehsil
+                </label>
                 <select
                   value={selectedTehsil}
-                  onChange={(e) =>
-                    handleTehsilChange(e.target.value)
-                  }
+                  onChange={(e) => handleTehsilChange(e.target.value)}
                   disabled={!selectedDistrict}
-                  className="w-full border rounded-lg p-3 mb-4"
+                  className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                 >
-                  <option value="">
-                    Select Tehsil
-                  </option>
-
+                  <option value="">Select Tehsil</option>
                   {tehsilOptions.map((tehsil) => (
                     <option
                       key={tehsil.tehsil_soi}
@@ -623,80 +651,52 @@ const PlansPage = () => {
                     </option>
                   ))}
                 </select>
+              </div>
 
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
+                  Gram Panchayat
+                </label>
                 <select
                   value={selectedExportGP}
-                  // onChange={(e) => {
-                  //   setSelectedExportGP(e.target.value);
-
-                  //   handleGPExport(e.target.value);
-                  // }}
-                  onChange={(e) => {
-                    setSelectedExportGP(e.target.value);
-                  }}
+                  onChange={(e) => setSelectedExportGP(e.target.value)}
                   disabled={!selectedTehsil}
-                  className="w-full border rounded-lg p-3 mb-4"
+                  className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                 >
-                  <option value="">
-                    Select Gram Panchayat
-                  </option>
-
+                  <option value="">Select Gram Panchayat</option>
                   {gpExportOptions.map((gp) => (
-                    <option
-                      key={gp.gp}
-                      value={gp.gp}
-                    >
+                    <option key={gp.gp} value={gp.gp}>
                       {gp.gp__gram_panchayat_name}
                     </option>
                   ))}
                 </select>
+              </div>
 
-                {/* <div className="flex justify-end">
-                  <button
-                    onClick={() =>
-                      setShowExportModal(false)
-                    }
-                    className="px-4 py-2 border rounded-lg"
-                  >
-                    Cancel
-                  </button>
-                </div> */}
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowExportModal(false)}
+                  className="px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
 
-                <div className="flex justify-end gap-3">
-  <button
-    onClick={() =>
-      setShowExportModal(false)
-    }
-    className="px-4 py-2 border rounded-lg"
-  >
-    Cancel
-  </button>
-
-  <button
-    disabled={!selectedExportGP}
-    onClick={() =>
-      handleGPExport(selectedExportGP)
-    }
-    className={`px-4 py-2 rounded-lg text-white ${
-      !selectedExportGP
-        ? "bg-gray-400 cursor-not-allowed"
-        : "bg-green-600 hover:bg-green-700"
-    }`}
-  >
-    Export
-  </button>
-</div>
+                <button
+                  type="button"
+                  disabled={!selectedExportGP}
+                  onClick={() => handleGPExport(selectedExportGP)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-sm font-medium text-white disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors shadow-sm"
+                >
+                  <Download size={14} />
+                  <span>Export</span>
+                </button>
               </div>
             </div>
-          )}
-
-          {!filteredPlans.length && (
-            <div className="text-center py-10 text-gray-500">
-              No plans found
-            </div>
-          )}
+          </div>
         </div>
       )}
+
+      <ToastContainer position="top-right" />
     </div>
   );
 };
