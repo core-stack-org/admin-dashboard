@@ -19,6 +19,8 @@ import {
   Eye,
   Pencil,
   CheckCircle2,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { Model } from "survey-core";
 import { Survey } from "survey-react-ui";
@@ -60,32 +62,42 @@ const getHeaders = () => ({
   Authorization: `Bearer ${getToken()}`,
 });
 
+const DPR_DUMP_SECTIONS = [
+  { key: "B", label: "Section B (Village Brief)" },
+  { key: "C", label: "Section C (Settlements, Crops & Livestock)" },
+  { key: "D", label: "Section D (Wells & Waterbodies)" },
+  { key: "E", label: "Section E (Maintenance)" },
+  { key: "F", label: "Section F (NRM Works)" },
+  { key: "G", label: "Section G (Livelihood & Agrohorticulture)" },
+];
+const ALL_DPR_DUMP_SECTION_KEYS = DPR_DUMP_SECTIONS.map((s) => s.key);
+
 const selectStyles = {
   control: (base, state) => ({
     ...base,
-    minHeight: "56px",
+    minHeight: "50px",
     borderRadius: "0.75rem",
-    borderWidth: "2px",
-    borderColor: state.isFocused ? "#6366f1" : "#cbd5e1",
-    boxShadow: state.isFocused ? "0 0 0 4px rgba(99,102,241,0.2)" : "none",
+    borderWidth: "1.5px",
+    borderColor: state.isFocused ? "#047857" : "#d1d5db",
+    boxShadow: state.isFocused ? "0 0 0 3px rgba(16,185,129,0.18)" : "none",
     "&:hover": {
-      borderColor: "#6366f1",
+      borderColor: "#047857",
     },
     fontWeight: 500,
   }),
   valueContainer: (base) => ({
     ...base,
-    padding: "0 1rem",
+    padding: "0 0.875rem",
   }),
   placeholder: (base) => ({
     ...base,
-    color: "#64748b",
-    fontWeight: 500,
+    color: "#6b7280",
+    fontWeight: 400,
   }),
   singleValue: (base) => ({
     ...base,
     fontWeight: 500,
-    color: "#0f172a",
+    color: "#111827",
   }),
   menu: (base) => ({
     ...base,
@@ -95,11 +107,11 @@ const selectStyles = {
   option: (base, state) => ({
     ...base,
     backgroundColor: state.isFocused
-      ? "#eef2ff"
+      ? "#ecfdf5"
       : state.isSelected
-        ? "#6366f1"
+        ? "#047857"
         : "white",
-    color: state.isSelected ? "white" : "#0f172a",
+    color: state.isSelected ? "white" : "#111827",
     fontWeight: 500,
   }),
   groupHeading: (base) => ({
@@ -108,10 +120,10 @@ const selectStyles = {
     fontWeight: 800,
     letterSpacing: "0.1em",
     textTransform: "uppercase",
-    color: "#6366f1",
-    backgroundColor: "#eef2ff",
+    color: "#047857",
+    backgroundColor: "#ecfdf5",
     padding: "6px 12px",
-    borderBottom: "1px solid #c7d2fe",
+    borderBottom: "1px solid #a7f3d0",
     marginBottom: "2px",
   }),
   group: (base) => ({
@@ -123,6 +135,7 @@ const selectStyles = {
 
 const SelectionPage = ({
   isSuperAdmin,
+  user,
   onLoadSubmissions,
   selectedOrg,
   setSelectedOrg,
@@ -140,7 +153,159 @@ const SelectionPage = ({
   const [organizations, setOrganizations] = useState([]);
   const [selectedPlan, setSelectedPlan] = useState(initialPlan);
   const [selectedForm, setSelectedForm] = useState(initialForm);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [selectedSections, setSelectedSections] = useState(
+    ALL_DPR_DUMP_SECTION_KEYS
+  );
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const exportPopoverRef = useRef(null);
   const actualWorkPlansCache = useRef({});
+
+  const effectiveOrgId = isSuperAdmin
+    ? selectedOrg
+    : user?.organization || user?.organization_id || projects[0]?.organization || "";
+
+  const effectiveOrgName = isSuperAdmin
+    ? organizations.find((o) => String(o.id) === String(selectedOrg))?.name || ""
+    : user?.organization_name || projects[0]?.organization_name || "Your Organization";
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const handleClickOutside = (event) => {
+      if (
+        exportPopoverRef.current &&
+        !exportPopoverRef.current.contains(event.target)
+      ) {
+        setExportOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setExportOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [exportOpen]);
+
+  const toggleDumpSection = (section) => {
+    setExportError("");
+    setSelectedSections((prev) => {
+      if (prev.includes(section)) {
+        return prev.filter((s) => s !== section);
+      }
+      return ALL_DPR_DUMP_SECTION_KEYS.filter(
+        (s) => s === section || prev.includes(s)
+      );
+    });
+  };
+
+  const toggleAllDumpSections = () => {
+    setExportError("");
+    setSelectedSections((prev) =>
+      prev.length === ALL_DPR_DUMP_SECTION_KEYS.length
+        ? []
+        : [...ALL_DPR_DUMP_SECTION_KEYS]
+    );
+  };
+
+  const handleExportDprDump = async () => {
+    if (!effectiveOrgId) {
+      setExportError("Please select an organization first.");
+      return;
+    }
+    if (selectedSections.length === 0) {
+      setExportError("Please select at least one section (B–G).");
+      return;
+    }
+
+    setExportingCsv(true);
+    setExportError("");
+
+    try {
+      const token = getToken();
+      const normalizedBaseUrl = BASEURL.endsWith("/") ? BASEURL : `${BASEURL}/`;
+      const params = new URLSearchParams({
+        organization_id: effectiveOrgId,
+        sections: selectedSections.join(""),
+      });
+      const url = `${normalizedBaseUrl}api/v1/dpr_data/export_plans_csv/?${params.toString()}`;
+
+      const response = await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        let errorMessage = "";
+        const contentType = response.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+          try {
+            const errData = await response.json();
+            errorMessage =
+              errData.detail || errData.error || errData.message || "";
+          } catch {
+            // Non-JSON error body
+          }
+        }
+
+        if (!errorMessage) {
+          if (response.status === 400) {
+            errorMessage = "Invalid organization or sections selected.";
+          } else if (response.status === 403) {
+            errorMessage = "You do not have access to export this organization.";
+          } else if (response.status === 404) {
+            errorMessage = contentType.includes("text/html")
+              ? "Export endpoint not found on the server (404)."
+              : "Organization not found.";
+          } else {
+            errorMessage = `Export failed (${response.status}).`;
+          }
+        }
+        throw new Error(errorMessage);
+      }
+
+      const blob = await response.blob();
+      const orgSlug = (effectiveOrgName || "organization")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const today = new Date().toISOString().slice(0, 10);
+      let filename = `plans-${orgSlug || "org"}-${today}.csv`;
+
+      const disposition = response.headers.get("Content-Disposition");
+      if (disposition) {
+        const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)/i);
+        if (match && match[1]) {
+          filename = decodeURIComponent(match[1].replace(/"/g, "").trim());
+        }
+      }
+
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(objectUrl);
+
+      toast.success("DPR dump exported successfully.");
+      setExportOpen(false);
+    } catch (err) {
+      console.error("Export DPR Dump Error:", err);
+      const msg = err.message || "Failed to export DPR dump.";
+      setExportError(msg);
+      toast.error(msg);
+    } finally {
+      setExportingCsv(false);
+    }
+  };
 
   useEffect(() => {
   if (!selectedForm && forms.length > 0) {
@@ -200,8 +365,8 @@ const SelectionPage = ({
   }}
   className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-all border ${
     planStatusFilters.includes("pending")
-      ? "bg-purple-600 border-purple-600 text-white shadow-sm"
-      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
+      ? "bg-emerald-700 border-emerald-700 text-white shadow-sm"
+      : "bg-white border-gray-200 text-gray-600 hover:bg-emerald-50 hover:text-emerald-800"
   }`}
 >
   Pending Moderation
@@ -216,8 +381,8 @@ const SelectionPage = ({
   }}
   className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-all border ${
     planStatusFilters.includes("moderated")
-      ? "bg-purple-600 border-purple-600 text-white shadow-sm"
-      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
+      ? "bg-emerald-700 border-emerald-700 text-white shadow-sm"
+      : "bg-white border-gray-200 text-gray-600 hover:bg-emerald-50 hover:text-emerald-800"
   }`}
 >
   Moderated
@@ -232,8 +397,8 @@ const SelectionPage = ({
   }}
   className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-all border ${
     planStatusFilters.includes("approved")
-      ? "bg-purple-600 border-purple-600 text-white shadow-sm"
-      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"
+      ? "bg-emerald-700 border-emerald-700 text-white shadow-sm"
+      : "bg-white border-gray-200 text-gray-600 hover:bg-emerald-50 hover:text-emerald-800"
   }`}
 >
   Approved by GP
@@ -658,21 +823,150 @@ setPlans(workedPlans);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-purple-100 flex items-center justify-center p-6">
-      <div className="w-full max-w-2xl">
-        <div className="text-center mb-8">
-          <h1 className="text-5xl text-purple-900 mb-3 tracking-tight mt-10">
-            Moderation Dashboard
-          </h1>
-          <p className="text-slate-600 text-lg">
-            Select project, plan, and form
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#f8faf9] pt-24 pb-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-3xl mx-auto space-y-6">
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d352c] via-[#144a3d] to-[#0a2620] px-7 py-6 text-white shadow-sm">
+          <div className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
+          <div className="relative z-10">
+            <p className="text-xs font-medium uppercase tracking-wider text-emerald-200/80 mb-1.5">
+              Moderation Dashboard
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+              Moderate Plans &amp; DPRs
+            </h1>
+            <p className="text-sm text-emerald-100/80 mt-1">
+              Select {isSuperAdmin ? "an organization, project, and plan" : "a project and plan"} to review submissions or export organization DPR dumps
+            </p>
+          </div>
+        </section>
 
-        <div className="bg-white shadow-2xl rounded-3xl p-10 border border-slate-200">
+        <div className="bg-white shadow-sm rounded-2xl p-6 sm:p-8 border border-gray-200/80">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-gray-100">
+            <div>
+              <h2 className="text-base font-semibold text-gray-900">
+                Moderation Scope
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Choose a plan to moderate or export the full organization DPR CSV dump
+              </p>
+            </div>
+
+            <div className="relative" ref={exportPopoverRef}>
+              <button
+                type="button"
+                disabled={isSuperAdmin && !effectiveOrgId}
+                title={
+                  isSuperAdmin && !effectiveOrgId
+                    ? "Select an organization first"
+                    : "Export organization plan data as CSV"
+                }
+                onClick={() => {
+                  setExportError("");
+                  setExportOpen((prev) => !prev);
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100 hover:border-emerald-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Download size={15} />
+                <span>Plan Data</span>
+                <ChevronDown
+                  size={15}
+                  className={`transition-transform ${exportOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {exportOpen && (
+                <div className="absolute right-0 mt-2 w-[340px] rounded-2xl bg-white border border-gray-200 shadow-xl p-4 z-50 space-y-3">
+                  <div className="pb-2.5 border-b border-gray-100">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                      Export Plan Data (CSV)
+                    </p>
+                    <p className="text-sm font-semibold text-gray-900 mt-0.5 truncate">
+                      Org: {effectiveOrgName || "—"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-gray-700 mb-2">
+                      Sections to include
+                    </p>
+                    <label className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-gray-800 bg-emerald-50/70 hover:bg-emerald-50 cursor-pointer mb-1.5">
+                      <input
+                        type="checkbox"
+                        checked={
+                          selectedSections.length ===
+                          ALL_DPR_DUMP_SECTION_KEYS.length
+                        }
+                        onChange={toggleAllDumpSections}
+                        className="h-4 w-4 rounded accent-emerald-700 shrink-0"
+                      />
+                      <span>Select All (B – G)</span>
+                    </label>
+
+                    <div className="space-y-1">
+                      {DPR_DUMP_SECTIONS.map((sec) => {
+                        const checked = selectedSections.includes(sec.key);
+                        return (
+                          <label
+                            key={sec.key}
+                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm cursor-pointer transition-colors ${
+                              checked
+                                ? "bg-emerald-50/60 text-emerald-900 font-medium"
+                                : "text-gray-600 hover:bg-gray-50"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleDumpSection(sec.key)}
+                              className="h-4 w-4 rounded accent-emerald-700 shrink-0"
+                            />
+                            <span className="leading-snug">{sec.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-[11px] text-gray-400 mt-2">
+                      Section A (Team Details) is not included.
+                    </p>
+                  </div>
+
+                  {exportError && (
+                    <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">
+                      {exportError}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleExportDprDump}
+                    disabled={
+                      exportingCsv ||
+                      !effectiveOrgId ||
+                      selectedSections.length === 0
+                    }
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors shadow-sm"
+                  >
+                    {exportingCsv ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>Exporting CSV...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download size={15} />
+                        <span>Download CSV</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
           {isSuperAdmin && (
-            <div className="mb-7">
-              <label className="block text-sm font-bold text-slate-700 mb-3 uppercase tracking-wide">
+            <div className="mb-6">
+              <label className="block text-xs font-semibold text-gray-600 mb-2 uppercase tracking-wider">
                 Select Organization
               </label>
               <Select
@@ -729,8 +1023,8 @@ setPlans(workedPlans);
             </div>
           )}
 
-          <div className="mb-7">
-            <label className="block text-sm font-bold text-slate-700 mb-3 uppercase tracking-wide">
+          <div className="mb-6">
+            <label className="block text-xs font-semibold text-gray-600 mb-2 uppercase tracking-wider">
               Select Project
             </label>
             <Select
@@ -794,7 +1088,7 @@ setPlans(workedPlans);
           </div>
 
           <div className="mb-7">
-            <label className="block text-sm font-bold text-slate-700 mb-3 uppercase tracking-wide">
+            <label className="block text-xs font-semibold text-gray-600 mb-2 uppercase tracking-wider">
               Select Plan
             </label>
             <Select
@@ -803,11 +1097,11 @@ setPlans(workedPlans);
                 option: (base, state) => ({
                   ...base,
                   backgroundColor: state.isFocused
-                    ? "#eef2ff"
+                    ? "#ecfdf5"
                     : state.isSelected
-                      ? "#6366f1"
+                      ? "#047857"
                       : "white",
-                  color: state.isSelected ? "white" : "#0f172a",
+                  color: state.isSelected ? "white" : "#111827",
                   padding: "10px 12px",
                 }),
               }}
@@ -1007,7 +1301,7 @@ setPlans(workedPlans);
           <button
             onClick={handleLoadSubmissions}
             disabled={!selectedPlan || !selectedForm}
-            className="w-full bg-purple-700 text-white py-4 rounded-xl font-bold text-lg disabled:bg-purple-300 disabled:cursor-not-allowed hover:from-purple-700 hover:to-blue-700 transition-all shadow-lg hover:shadow-xl transform hover:scale-[1.02] active:scale-[0.98]"
+            className="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-3.5 rounded-xl font-semibold text-base disabled:bg-emerald-300 disabled:cursor-not-allowed transition-colors shadow-sm"
           >
             Submit
           </button>
@@ -4497,19 +4791,19 @@ const ModerationTabsPage = ({
     const [demandsCache, setDemandsCache] = useState({});
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-purple-100 p-6 mt-5">
+    <div className="min-h-screen bg-[#f8faf9] p-6 mt-5">
 
       {/* Tabs */}
       <div className="max-w-7xl mx-auto mt-6 mb-4">
-        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-2 flex gap-2">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-2 flex gap-2">
 
           <button
             type="button"
             onClick={() => setActiveTab("moderation")}
-            className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all ${
+            className={`flex-1 py-3 px-6 rounded-xl font-semibold text-sm transition-all ${
               activeTab === "moderation"
-                ? "bg-purple-700 text-white shadow-md"
-                : "text-slate-600 hover:bg-purple-50 hover:text-purple-700"
+                ? "bg-emerald-700 text-white shadow-sm"
+                : "text-gray-600 hover:bg-emerald-50 hover:text-emerald-800"
             }`}
           >
             Moderate DPRs
@@ -4518,10 +4812,10 @@ const ModerationTabsPage = ({
           <button
             type="button"
             onClick={() => setActiveTab("demand")}
-            className={`flex-1 py-3 px-6 rounded-xl font-bold text-sm transition-all ${
+            className={`flex-1 py-3 px-6 rounded-xl font-semibold text-sm transition-all ${
               activeTab === "demand"
-                ? "bg-purple-700 text-white shadow-md"
-                : "text-slate-600 hover:bg-purple-50 hover:text-purple-700"
+                ? "bg-emerald-700 text-white shadow-sm"
+                : "text-gray-600 hover:bg-emerald-50 hover:text-emerald-800"
             }`}
           >
             Update Demand status post GP approval
@@ -4636,6 +4930,7 @@ useEffect(() => {
 return currentPage === "selection" ? (
   <SelectionPage
     isSuperAdmin={isSuperAdmin}
+    user={currentUser}
     onLoadSubmissions={handleLoadSubmissions}
     selectedOrg={selectedOrg}
     setSelectedOrg={setSelectedOrg}

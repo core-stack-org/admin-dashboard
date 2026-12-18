@@ -43,6 +43,8 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
   const [plan, setPlan] = useState("");
   const [villageName, setVillageName] = useState("");
   const [gramPanchayat, setGramPanchayat] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
   const [isEditMode, setIsEditMode] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [users, setUsers] = useState([]);
@@ -199,6 +201,8 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
     setPlan("");
     setVillageName("");
     setGramPanchayat("");
+    setLatitude("");
+    setLongitude("");
     setShowConfirm(false);
   };
 
@@ -249,6 +253,16 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
       setPlan(data.plan || "");
       setVillageName(data.village_name || "");
       setGramPanchayat(data.gram_panchayat || "");
+      setLatitude(
+        data.latitude !== null && data.latitude !== undefined
+          ? String(data.latitude)
+          : ""
+      );
+      setLongitude(
+        data.longitude !== null && data.longitude !== undefined
+          ? String(data.longitude)
+          : ""
+      );
     } catch (error) {
       console.error("Error fetching plan details:", error);
     }
@@ -257,6 +271,25 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
   const handlePlanCreation = async (e) => {
     e.preventDefault();
     const token = sessionStorage.getItem("accessToken");
+
+    const trimmedLat = String(latitude).trim();
+    const trimmedLng = String(longitude).trim();
+
+    if (trimmedLat !== "") {
+      const parsedLat = Number(trimmedLat);
+      if (Number.isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
+        toast.error("Latitude must be a valid number between -90 and 90.");
+        return;
+      }
+    }
+
+    if (trimmedLng !== "") {
+      const parsedLng = Number(trimmedLng);
+      if (Number.isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180) {
+        toast.error("Longitude must be a valid number between -180 and 180.");
+        return;
+      }
+    }
 
     const payload = {
       plan,
@@ -269,6 +302,8 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
       facilitator_name:
         `${facilitator.first_name} ${facilitator.last_name || ""}`.trim(),
       enabled: true,
+      ...(trimmedLat !== "" && { latitude: parseFloat(trimmedLat) }),
+      ...(trimmedLng !== "" && { longitude: parseFloat(trimmedLng) }),
     };
 
     try {
@@ -315,163 +350,202 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
   };
 
   return (
-      <div className="bg-gradient-to-br from-purple-50 via-white to-indigo-50 px-8 pt-6 pb-2 mt-16">      
-      <div className="max-w-6xl mx-auto bg-white rounded-3xl border border-purple-100 shadow-xl p-8">
-        <ToastContainer />
+    <div className="min-h-screen bg-[#f8faf9] pt-20 pb-10 px-4 sm:px-6 lg:px-8">
+      <ToastContainer />
+      <div className="max-w-5xl mx-auto space-y-6">
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0d352c] via-[#144a3d] to-[#0a2620] px-7 py-6 text-white shadow-sm">
+          <div className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-emerald-200/80 mb-1.5">
+                NRM Plan Management
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                {isEditMode ? "Edit Plan" : "Create New Plan"}
+              </h1>
+              <p className="text-sm text-emerald-100/80 mt-1">
+                Create and manage NRM plans for{" "}
+                <span className="font-semibold text-white">{projectName}</span>
+              </p>
+            </div>
 
-        {/* Header */}
-<div className="mb-8">
-  <div className="flex items-center justify-between border-b border-gray-200 pb-4">
+            <button
+              type="button"
+              onClick={() => navigate(`/dashboard`)}
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/20 transition-colors"
+            >
+              <ArrowLeft size={16} />
+              <span>Back to Projects</span>
+            </button>
+          </div>
+        </section>
 
-    <button
-      onClick={() => navigate(`/dashboard`)}
-      className="flex items-center gap-2 text-purple-600 hover:text-purple-800 font-medium"
-    >
-      <ArrowLeft size={20} />
-      Back to Projects
-    </button>
-
-    <p className="text-lg text-gray-700">
-      Create and manage NRM plans for{" "}
-      <span className="font-semibold text-gray-900">
-        {projectName}
-      </span>
-    </p>
-
-    <div className="w-[150px]" />
-  </div>
-</div>
-
-        {/* Form */}
-  <form className="space-y-6">
-            {/* State */}
+        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 sm:p-8">
+          {/* Form */}
+          <form className="space-y-6">
+            {/* State / District / Tehsil */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div>
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  State <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={state.name}
+                  disabled
+                  className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-100 text-gray-600 cursor-not-allowed"
+                />
+              </div>
 
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-700">
-              State <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={state.name}
-              disabled
-              className="w-full px-4 py-2.5 border rounded-lg bg-gray-100 text-gray-600 cursor-not-allowed"
-            />
-          </div>
+              {/* District */}
+              <div>
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  District <span className="text-red-500">*</span>
+                </label>
+                {isEditMode ? (
+                  <input
+                    type="text"
+                    value={district.name}
+                    disabled
+                    className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-100 text-gray-600 cursor-not-allowed"
+                  />
+                ) : (
+                  <select
+                    value={
+                      district.id && district.name
+                        ? `${district.id}_${district.name}`
+                        : ""
+                    }
+                    onChange={handleDistrictChange}
+                    className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
+                  >
+                    <option value="">Select district</option>
+                    {districtsList.map((d) => (
+                      <option key={d.id} value={`${d.id}_${d.district_name}`}>
+                        {d.district_name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
 
-          {/* District */}
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-700">
-              District <span className="text-red-500">*</span>
-            </label>
-            {isEditMode ? (
-              <input
-                type="text"
-                value={district.name}
-                disabled
-                className="w-full px-4 py-2.5 border rounded-lg bg-gray-100 text-gray-600 cursor-not-allowed"
-              />
-            ) : (
-              <select
-                value={
-                  district.id && district.name
-                    ? `${district.id}_${district.name}`
-                    : ""
-                }
-                onChange={handleDistrictChange}
-                className="w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-400 focus:border-blue-400 outline-none"
-              >
-                <option value="">Select district</option>
-                {districtsList.map((d) => (
-                  <option key={d.id} value={`${d.id}_${d.district_name}`}>
-                    {d.district_name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+              {/* Block */}
+              <div>
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  Tehsil <span className="text-red-500">*</span>
+                </label>
+                {isEditMode ? (
+                  <input
+                    type="text"
+                    value={block.name}
+                    disabled
+                    className="w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-100 text-gray-600 cursor-not-allowed"
+                  />
+                ) : (
+                  <select
+                    value={
+                      block.id && block.name ? `${block.id}_${block.name}` : ""
+                    }
+                    onChange={handleBlockChange}
+                    className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
+                  >
+                    <option value="">Select Tehsil</option>
+                    {blocksList.map((b) => (
+                      <option key={b.id} value={`${b.id}_${b.block_name}`}>
+                        {b.block_name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
 
-          {/* Block */}
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-700">
-              Tehsil <span className="text-red-500">*</span>
-            </label>
-            {isEditMode ? (
-              <input
-                type="text"
-                value={block.name}
-                disabled
-                className="w-full px-4 py-2.5 border rounded-lg bg-gray-100 text-gray-600 cursor-not-allowed"
-              />
-            ) : (
-              <select
-                value={
-                  block.id && block.name ? `${block.id}_${block.name}` : ""
-                }
-                onChange={handleBlockChange}
-                className="w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-400 focus:border-blue-400 outline-none"
-              >
-                <option value="">Select Tehsil</option>
-                {blocksList.map((b) => (
-                  <option key={b.id} value={`${b.id}_${b.block_name}`}>
-                    {b.block_name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-          </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Gram Panchayat */}
+              <div>
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  Gram Panchayat <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={gramPanchayat}
+                  onChange={(e) => setGramPanchayat(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
+                  placeholder="Enter Gram Panchayat"
+                />
+              </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      {/* Gram Panchayat */}
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-700">
-              Gram Panchayat <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={gramPanchayat}
-              onChange={(e) => setGramPanchayat(e.target.value)}
-              className="w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-400 focus:border-blue-400 outline-none"
-              placeholder="Enter Gram Panchayat"
-            />
-          </div>
+              {/* Village */}
+              <div>
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  Village Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={villageName}
+                  onChange={(e) => setVillageName(e.target.value)}
+                  onBlur={handleVillageBlur}
+                  className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
+                  placeholder="Enter Village Name"
+                />
+              </div>
 
-                    {/* Village */}
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-700">
-              Village Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={villageName}
-              onChange={(e) => setVillageName(e.target.value)}
-              onBlur={handleVillageBlur}
-              className="w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-400 focus:border-blue-400 outline-none"
-              placeholder="Enter Village Name"
-            />
-          </div>
-                  {/* Plan */}
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-700">
-              Plan <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={plan}
-              onChange={(e) => setPlan(e.target.value)}
-              className="w-full px-4 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-400 focus:border-blue-400 outline-none"
-              placeholder="Enter Plan  eg., (Plan_VillageName)"
-            />
-          </div>
-</div>
-<div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
+              {/* Plan */}
+              <div>
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  Plan <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={plan}
+                  onChange={(e) => setPlan(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
+                  placeholder="Enter Plan eg., (Plan_VillageName)"
+                />
+              </div>
+            </div>
 
-   {/* Facilitator */}
-            <div className="md:col-span-2  max-w-[500px]">
-            <label className="block mb-2 text-sm font-medium text-gray-700">
-              Facilitator Name <span className="text-red-500">*</span>
-            </label>
+            {/* Latitude & Longitude */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  Latitude <span className="text-gray-400 font-normal normal-case">(Optional)</span>
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="-90"
+                  max="90"
+                  value={latitude}
+                  onChange={(e) => setLatitude(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
+                  placeholder="e.g., 28.5494"
+                />
+              </div>
+
+              <div>
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  Longitude <span className="text-gray-400 font-normal normal-case">(Optional)</span>
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="-180"
+                  max="180"
+                  value={longitude}
+                  onChange={(e) => setLongitude(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors"
+                  placeholder="e.g., 77.1960"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end pt-2">
+              {/* Facilitator */}
+              <div className="md:col-span-2 max-w-[500px]">
+                <label className="block mb-2 text-xs font-semibold uppercase tracking-wider text-gray-600">
+                  Facilitator Name <span className="text-red-500">*</span>
+                </label>
             <Select
               ref={selectRef}
               menuIsOpen={forceCloseMenu ? false : menuOpen}
@@ -559,12 +633,23 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
                 control: (base, state) => ({
                   ...base,
                   padding: "2px",
-                  borderRadius: "8px",
-                  borderColor: state.isFocused ? "#60A5FA" : "#E5E7EB",
-                  boxShadow: state.isFocused ? "0 0 0 2px #BFDBFE" : "none",
-                  "&:hover": { borderColor: "#60A5FA" },
+                  borderRadius: "12px",
+                  borderColor: state.isFocused ? "#047857" : "#D1D5DB",
+                  boxShadow: state.isFocused
+                    ? "0 0 0 3px rgba(16,185,129,0.18)"
+                    : "none",
+                  "&:hover": { borderColor: "#047857" },
                 }),
-                menu: (base) => ({ ...base, zIndex: 9999 }),
+                option: (base, state) => ({
+                  ...base,
+                  backgroundColor: state.isFocused
+                    ? "#ecfdf5"
+                    : state.isSelected
+                      ? "#047857"
+                      : "white",
+                  color: state.isSelected ? "white" : "#111827",
+                }),
+                menu: (base) => ({ ...base, zIndex: 9999, borderRadius: "12px" }),
               }}
             />
 
@@ -573,7 +658,7 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
                 id="custom-facilitator-input"
                 type="text"
                 placeholder="Enter facilitator name"
-                className="mt-2 w-full p-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="mt-2 w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
                 value={facilitator.first_name}
                 onChange={(e) =>
                   setFacilitator({
@@ -584,155 +669,118 @@ const CreateProjectPlans = ({ onClose, onPlanSaved }) => {
                 }
               />
             )}
-
           </div>
-                  {/* Submit */}
-<div className="ml-auto">
+
+          {/* Submit */}
+          <div className="md:col-span-2 flex md:justify-end">
             <button
-  onClick={(e) => {
-    e.preventDefault();
-    setShowConfirm(true);
-  }}
-  className="
-    bg-gradient-to-r
-    from-purple-600
-    to-violet-600
-    hover:from-purple-700
-    hover:to-violet-700
-    text-white
-    px-10
-    py-3
-    rounded-xl
-    text-lg
-    font-semibold
-    shadow-lg
-    transition-all
-    duration-300
-    hover:scale-105
-    flex
-    items-center
-    justify-center
-    gap-2
-    
-  "
->
-  <FilePlus size={20} />
-  {isEditMode ? "Update Plan" : "Create Plan"}
-</button>
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                setShowConfirm(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-8 py-3 text-sm font-semibold shadow-sm transition-colors"
+            >
+              <FilePlus size={18} />
+              <span>{isEditMode ? "Update Plan" : "Create Plan"}</span>
+            </button>
+          </div>
         </div>
-</div>
-
-
-       
-
-    
-
-
-
-
-        </form>
-
-
-      </div>
-
-    {showConfirm && (
-  <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
-
-      {/* Header */}
-      <div className="bg-purple-600 hover:bg-purple-700 px-6 py-5">
-        <h2 className="text-2xl font-bold text-white">
-          {isEditMode ? "Confirm Plan Update" : "Confirm Plan Creation"}
-        </h2>
-        <p className="text-purple-100 text-sm mt-1">
-          Please review the details before proceeding
-        </p>
-      </div>
-
-      {/* Details */}
-      <div className="p-6">
-        <div className="grid grid-cols-2 gap-4">
-
-          <div className="bg-purple-50 rounded-xl p-4">
-            <p className="text-xs text-gray-500">State</p>
-            <p className="font-semibold">{state.name || "-"}</p>
-          </div>
-
-          <div className="bg-purple-50 rounded-xl p-4">
-            <p className="text-xs text-gray-500">District</p>
-            <p className="font-semibold">{district.name || "-"}</p>
-          </div>
-
-          <div className="bg-purple-50 rounded-xl p-4">
-            <p className="text-xs text-gray-500">Block</p>
-            <p className="font-semibold">{block.name || "-"}</p>
-          </div>
-
-          <div className="bg-purple-50 rounded-xl p-4">
-            <p className="text-xs text-gray-500">Facilitator</p>
-            <p className="font-semibold">
-              {facilitator.username === "others"
-                ? facilitator.first_name || "-"
-                : `${facilitator.first_name || ""} ${
-                    facilitator.last_name || ""
-                  }`.trim() || facilitator.username}
-            </p>
-          </div>
-
-          <div className="bg-purple-50 rounded-xl p-4">
-            <p className="text-xs text-gray-500">Plan Name</p>
-            <p className="font-semibold">{plan || "-"}</p>
-          </div>
-
-          <div className="bg-purple-50 rounded-xl p-4">
-            <p className="text-xs text-gray-500">Village</p>
-            <p className="font-semibold">{villageName || "-"}</p>
-          </div>
-
-          <div className="bg-purple-50 rounded-xl p-4 col-span-2">
-            <p className="text-xs text-gray-500">Gram Panchayat</p>
-            <p className="font-semibold">{gramPanchayat || "-"}</p>
-          </div>
-
-        </div>
-
-        {/* Buttons */}
-        <div className="flex justify-end gap-3 mt-8">
-
-          <button
-            onClick={() => setShowConfirm(false)}
-            className="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 font-medium hover:bg-gray-100 transition"
-          >
-            Cancel
-          </button>
-
-          <button
-            onClick={handlePlanCreation}
-            className="
-              bg-gradient-to-r
-              from-purple-600
-              to-violet-600
-              hover:from-purple-700
-              hover:to-violet-700
-              text-white
-              px-8
-              py-3
-              rounded-xl
-              font-semibold
-              shadow-lg
-              transition-all
-              duration-300
-            "
-          >
-            {isEditMode ? "Update Plan" : "Create Plan"}
-          </button>
-
-        </div>
-      </div>
+      </form>
     </div>
   </div>
-)}
+
+  {showConfirm && (
+    <div className="fixed inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-2xl overflow-hidden">
+        {/* Header */}
+        <div className="bg-gradient-to-br from-[#0d352c] via-[#144a3d] to-[#0a2620] px-6 py-5">
+          <h2 className="text-xl font-semibold text-white">
+            {isEditMode ? "Confirm Plan Update" : "Confirm Plan Creation"}
+          </h2>
+          <p className="text-emerald-100/80 text-sm mt-1">
+            Please review the details before proceeding
+          </p>
+        </div>
+
+        {/* Details */}
+        <div className="p-6">
+          <div className="grid grid-cols-2 gap-3.5">
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5">
+              <p className="text-xs font-medium text-gray-500">State</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{state.name || "—"}</p>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5">
+              <p className="text-xs font-medium text-gray-500">District</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{district.name || "—"}</p>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5">
+              <p className="text-xs font-medium text-gray-500">Tehsil</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{block.name || "—"}</p>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5">
+              <p className="text-xs font-medium text-gray-500">Facilitator</p>
+              <p className="font-semibold text-gray-900 mt-0.5">
+                {facilitator.username === "others"
+                  ? facilitator.first_name || "—"
+                  : `${facilitator.first_name || ""} ${
+                      facilitator.last_name || ""
+                    }`.trim() || facilitator.username || "—"}
+              </p>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5">
+              <p className="text-xs font-medium text-gray-500">Plan Name</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{plan || "—"}</p>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5">
+              <p className="text-xs font-medium text-gray-500">Village</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{villageName || "—"}</p>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5 col-span-2">
+              <p className="text-xs font-medium text-gray-500">Gram Panchayat</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{gramPanchayat || "—"}</p>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5">
+              <p className="text-xs font-medium text-gray-500">Latitude</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{latitude || "—"}</p>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl p-3.5">
+              <p className="text-xs font-medium text-gray-500">Longitude</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{longitude || "—"}</p>
+            </div>
+          </div>
+
+          {/* Buttons */}
+          <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
+            <button
+              type="button"
+              onClick={() => setShowConfirm(false)}
+              className="px-5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePlanCreation}
+              className="bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-2.5 rounded-xl text-sm font-semibold shadow-sm transition-colors"
+            >
+              {isEditMode ? "Update Plan" : "Create Plan"}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
+  )}
+</div>
   );
 };
 

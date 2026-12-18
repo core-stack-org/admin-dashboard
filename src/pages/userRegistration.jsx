@@ -649,41 +649,43 @@ const RegistrationForm = () => {
             )}
 
             {/* Password */}
-            <div className="relative">
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-gray-600">
-                  Password <b className="text-red-600">*</b>
-                </span>
-                <input
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  value={formData.password}
-                  onChange={handleChange}
-                  autoComplete="off"
-                  onFocus={() => setShowPasswordRules(true)}
-                  onBlur={() => setShowPasswordRules(false)}
-                  className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent pl-0.5 pr-8 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
-                  placeholder="Enter password"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-0 bottom-2 text-gray-500 hover:text-gray-700"
-              >
-                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
+            <div>
+              <div className="relative">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-gray-600">
+                    Password <b className="text-red-600">*</b>
+                  </span>
+                  <input
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    value={formData.password}
+                    onChange={handleChange}
+                    autoComplete="off"
+                    onFocus={() => setShowPasswordRules(true)}
+                    onBlur={() => setShowPasswordRules(false)}
+                    className="w-full h-10 border-0 border-b-2 border-gray-300 bg-transparent pl-0.5 pr-8 text-[15px] text-gray-900 placeholder-gray-500 rounded-none focus:outline-none focus:ring-0 focus:border-emerald-600"
+                    placeholder="Enter password"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-0 bottom-2 text-gray-500 hover:text-gray-700"
+                >
+                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                </button>
 
-              {showPasswordRules && (
-                <div className="absolute top-full left-0 w-full mt-2 p-2 bg-gray-100 border rounded-lg text-sm text-gray-700 shadow-lg z-10">
-                  <p className="font-medium">Password must include:</p>
-                  <ul className="list-disc ml-5">
-                    {passwordRequirements.map((rule, index) => (
-                      <li key={index}>{rule}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+                {showPasswordRules && (
+                  <div className="absolute top-full left-0 w-full mt-2 p-2 bg-gray-100 border rounded-lg text-sm text-gray-700 shadow-lg z-10">
+                    <p className="font-medium">Password must include:</p>
+                    <ul className="list-disc ml-5">
+                      {passwordRequirements.map((rule, index) => (
+                        <li key={index}>{rule}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
               {errors.password && (
                 <p className="text-red-500 text-sm mt-1">{errors.password}</p>
               )}
