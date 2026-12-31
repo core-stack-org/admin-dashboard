@@ -858,7 +858,7 @@ setPlans(workedPlans);
                 title={
                   isSuperAdmin && !effectiveOrgId
                     ? "Select an organization first"
-                    : "Export organization plan data as CSV"
+                    : "Export plan data for all projects as CSV"
                 }
                 onClick={() => {
                   setExportError("");
@@ -867,7 +867,7 @@ setPlans(workedPlans);
                 className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100 hover:border-emerald-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Download size={15} />
-                <span>Plan Data</span>
+                <span>Export plan data (all projects)</span>
                 <ChevronDown
                   size={15}
                   className={`transition-transform ${exportOpen ? "rotate-180" : ""}`}
@@ -878,7 +878,7 @@ setPlans(workedPlans);
                 <div className="absolute right-0 mt-2 w-[340px] rounded-2xl bg-white border border-gray-200 shadow-xl p-4 z-50 space-y-3">
                   <div className="pb-2.5 border-b border-gray-100">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-                      Export Plan Data (CSV)
+                      Export Plan Data · All Projects (CSV)
                     </p>
                     <p className="text-sm font-semibold text-gray-900 mt-0.5 truncate">
                       Org: {effectiveOrgName || "—"}
